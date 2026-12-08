@@ -58,7 +58,7 @@
 <div id="strip-wrap" aria-hidden="true"><canvas id="strip"></canvas></div>
 <main>
   <div id="stage"><canvas id="world" tabindex="0" autofocus
-       aria-label="Mapa: camina con el coyote hacia Fuente, Mercado, Viveros, la Biblioteca Alfonso Reyes o la Facultad de Música y entra por la puerta. En la Facultad, acércate al piano para tocarlo."></canvas>
+       aria-label="Mapa: camina con el coyote hacia Fuente, Mercado, Viveros, la Biblioteca Alfonso Reyes, la Facultad de Música o la Cineteca Nacional y entra por la puerta. En la Facultad, acércate al piano para tocarlo."></canvas>
     <div id="pw" hidden role="dialog" aria-modal="true" aria-label="Contraseña">
       <div class="pw-inner">
         <form class="pw-box" id="pw-form" autocomplete="off">
@@ -87,7 +87,9 @@
 
 <script>
 /* ---------- grid + drawing helpers (1 cell = 1 "pixel" of the art) ---------- */
-const W = 220, H = 170, C = 4;                 // world size in cells, canvas px per cell
+const IW = 220, IH = 170, C = 4;               // inside a building: size in cells, canvas px per cell
+const WW = 320, WH = 248;                        // the map outside is roomier, drawn a bit smaller
+let W = WW, H = WH;                              // size of the scene on screen now
 const cv = document.getElementById('world'), wctx = cv.getContext('2d');
 let ctx = wctx;                                  // helpers draw on whichever canvas is current
 const stage = document.getElementById('stage');
@@ -366,6 +368,40 @@ const READING = parse(`
 .##..............##.
 .##..............##.
 .##..............##.`);
+/* the cineteca: a film camera with two reels, and rows of seats facing the screen */
+const CAMERA = parse(`
+....#####.......#####
+..#########...#########
+..##..#..##...##..#..##
+.###..#..###.###..#..###
+.###.###.###.###.###.###
+.#####.#####.#####.#####
+.###.###.###.###.###.###
+.###..#..###.###..#..###
+..##..#..##...##..#..##
+..#########...#########
+....#####.......#####
+.
+.########################
+.########################....##
+.##......################..####
+.##......######################
+.##......######################
+.##......######################
+.########################..####
+.########################....##
+...........####
+..........##..##
+.........##....##
+........##......##`);
+const SEAT = parse(`
+########
+#......#
+#......#
+########
+########
+.#....#.
+.#....#.`);
 const SPARK = parse(`
 ..#..
 .#.#.
@@ -547,15 +583,16 @@ function text(s, cx, y, k = 1, gap = 2) {           // centred on cx
 
 /* ---------- world layout (from the sketch) ---------- */
 const BW = 62, BH = 42, DX = 16, DW = 30;          // building box + door gap in its bottom wall
-const PLACES = [                                     // three short names on top, the two long ones below
-  { id: 'fuente',     name: ['FUENTE'],                      x: 10,  y: 14 },
-  { id: 'mercado',    name: ['MERCADO'],                     x: 79,  y: 14 },
-  { id: 'viveros',    name: ['VIVEROS'],                     x: 148, y: 14 },
-  { id: 'biblioteca', name: ['BIBLIOTECA', 'ALFONSO REYES'], x: 28,  y: 92 },
-  { id: 'musica',     name: ['FACULTAD DE', 'MÚSICA'],       x: 130, y: 92 },
+const PLACES = [                                     // three short names on top, three two-line names below
+  { id: 'fuente',     name: ['FUENTE'],                      x: 31,  y: 34 },
+  { id: 'mercado',    name: ['MERCADO'],                     x: 129, y: 34 },
+  { id: 'viveros',    name: ['VIVEROS'],                     x: 227, y: 34 },
+  { id: 'biblioteca', name: ['BIBLIOTECA', 'ALFONSO REYES'], x: 31,  y: 140 },
+  { id: 'musica',     name: ['FACULTAD DE', 'MÚSICA'],       x: 129, y: 140 },
+  { id: 'cineteca',   name: ['CINETECA', 'NACIONAL'],        x: 227, y: 140 },
 ];
 const place = id => PLACES.find(b => b.id === id);
-const EXIT = { x: W / 2 - 15, w: 30 };             // door gap in an interior's bottom wall
+const EXIT = { x: IW / 2 - 15, w: 30 };             // door gap in an interior's bottom wall
 
 function frame(gap) {
   rect(3, 3, W - 6, 2); rect(3, 3, 2, H - 6); rect(W - 5, 3, 2, H - 6);
@@ -574,13 +611,14 @@ const SCENES = {
     draw(t) {
       frame(false);
       PLACES.forEach(b => { box(b); b.name.forEach((ln, i) => text(ln, b.x + BW / 2, b.y + BH + 4 + i * 12)); });
-      const [f, v, m, bi, mu] = ['fuente', 'viveros', 'mercado', 'biblioteca', 'musica'].map(place), k = Math.floor(t / 0.35) % 2;
+      const [f, v, m, bi, mu, ci] = ['fuente', 'viveros', 'mercado', 'biblioteca', 'musica', 'cineteca'].map(place), k = Math.floor(t / 0.35) % 2;
       put(TREE, f.x + 8, f.y + 6); put(FOUNT[k], f.x + 30, f.y + 18);
       put(PINE, v.x + 9, v.y + 6); put(PINE, v.x + 36, v.y + 21);
       put(STALL, m.x + 18, m.y + 13);
       put(PIANO, mu.x + 6, mu.y + 16);
       put(NOTES[0], mu.x + 44, mu.y + 5 + Math.round(Math.sin(t * 2.4) * 1.5));
       put(SHELF, bi.x + 6, bi.y + 8); put(NOPAL, bi.x + 38, bi.y + 13);          // the nopal stands out front
+      put(CAMERA, ci.x + 15, ci.y + 9);
     },
   },
   fuente: {
@@ -631,6 +669,20 @@ const SCENES = {
       put(NOPAL, 150, 118, 2);                       // the nopal again, by the door
     },
   },
+  cineteca: {
+    top: 54,
+    solids: [{ x: 50, y: 52, w: 120, h: 42 }].concat([100, 126].flatMap(y => [{ x: 22, y, w: 64, h: 14 }, { x: 134, y, w: 64, h: 14 }])),
+    draw(t) {
+      frame(true); text('CINETECA', W / 2, 8, 2); text('NACIONAL', W / 2, 34, 2);
+      rect(50, 52, 120, 42); rect(53, 55, 114, 36, '#fff'); rect(55, 57, 110, 32);     // the screen, showing a film
+      ctx.save(); ctx.beginPath(); ctx.rect(55 * C, 57 * C, 110 * C, 32 * C); ctx.clip();
+      const u = STILL ? 0.5 : (t % 7) / 7, x = 165 + (35 - 165) * u, f = Math.floor(t / 0.14) % 2;
+      put(COYOTE[f], Math.round(x), 70, 1, '#fff');                                    // a coyote runs across it
+      rect(55, 84, 110, 1, '#fff');
+      ctx.restore();
+      [100, 126].forEach(y => [22, 38, 54, 70, 134, 150, 166, 182].forEach(x => put(SEAT, x, y, 2)));
+    },
+  },
   mercado: {
     top: 30,
     solids: [[18, 42], [84, 42], [150, 42], [18, 92], [150, 92]].map(([x, y]) => ({ x, y, w: 52, h: 22 })),
@@ -642,7 +694,7 @@ const SCENES = {
 };
 
 /* ---------- player ---------- */
-const p = { x: W / 2 - CW / 2, y: 74, w: CW, h: CH, face: -1, dir: 'side', walk: 0 };
+const p = { x: WW / 2 - CW / 2, y: 110, w: CW, h: CH, face: -1, dir: 'side', walk: 0 };
 let scene = 'world', busy = false, target = null;
 const keys = {}, touch = {};                      // keyboard arrows, and the on-screen pad on touch screens
 const on = k => keys[k] || touch[k];
@@ -670,9 +722,13 @@ function turn(dir) {                              // side view is wide, up/down 
     if (!blocked(nx, p.y, nw)) { p.x = nx; p.w = nw; p.dir = dir; return; }
   }
 }
+function enter(to) {                              // switch scene; the map outside has its own, bigger size
+  scene = to; [W, H] = to === 'world' ? [WW, WH] : [IW, IH];
+  if (cv.width !== W * C) { cv.width = W * C; cv.height = H * C; flies = []; fit(); }
+}
 function go(to, cx, y, dir) {
   busy = true; target = null; stage.classList.add('out');
-  setTimeout(() => { scene = to; p.dir = dir; p.w = NW; p.x = cx - NW / 2; p.y = y;
+  setTimeout(() => { enter(to); p.dir = dir; p.w = NW; p.x = cx - NW / 2; p.y = y;
                      stage.classList.remove('out'); busy = false; }, 220);
 }
 
@@ -828,7 +884,7 @@ function step(dt) {
   if (scene === 'world' && dy < -0.2) {                      // walk up into a door
     for (const b of PLACES)
       if (cx > b.x + DX + 2 && cx < b.x + DX + DW - 2 && p.y >= b.y + BH - 1 && p.y <= b.y + BH + 1.5)
-        return go(b.id, W / 2, H - 6 - CH - 6, 'up');
+        return go(b.id, IW / 2, IH - 6 - CH - 6, 'up');
   } else if (scene !== 'world' && dy > 0.2) {                // walk down and out
     if (cx > EXIT.x + 2 && cx < EXIT.x + EXIT.w - 2 && p.y + CH >= H - 6 - 1.5) {
       const b = place(scene);
@@ -1045,13 +1101,14 @@ function drawFlies(t, dt) {
 
 /* same rounded look as the title: blur the hard pixels, then snap back to black/white */
 function fit() {
-  cv.style.filter = sv.style.filter = `blur(${(cv.clientWidth / W * 0.3).toFixed(2)}px) contrast(30)`;
+  cv.style.filter = `blur(${(cv.clientWidth / W * 0.3).toFixed(2)}px) contrast(30)`;
+  sv.style.filter = `blur(${(sv.clientWidth / SW * 0.3).toFixed(2)}px) contrast(30)`;
   kv.style.filter = `blur(${(kv.clientWidth / KW * 0.3).toFixed(2)}px) contrast(30)`;
 }
-const ro = new ResizeObserver(fit); ro.observe(cv); ro.observe(kv); fit();
+const ro = new ResizeObserver(fit); ro.observe(cv); ro.observe(sv); ro.observe(kv); fit();
 
 const start = location.hash.slice(1);                          // e.g. #mercado opens inside
-if (SCENES[start] && start !== 'world') { scene = start; p.dir = 'up'; p.w = NW; p.x = W / 2 - NW / 2; p.y = H - 6 - CH - 6; }
+if (SCENES[start] && start !== 'world') { enter(start); p.dir = 'up'; p.w = NW; p.x = W / 2 - NW / 2; p.y = H - 6 - CH - 6; }
 
 /* take keyboard focus straight away, so the arrows work without clicking the map first */
 function grab() { if (pwOpen || pkOpen) return; if (!document.hasFocus() || document.activeElement !== cv) { try { window.focus(); cv.focus({ preventScroll: true }); } catch (_) {} } }
