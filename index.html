@@ -58,7 +58,7 @@
 <div id="strip-wrap" aria-hidden="true"><canvas id="strip"></canvas></div>
 <main>
   <div id="stage"><canvas id="world" tabindex="0" autofocus
-       aria-label="Mapa: camina con el coyote hacia Fuente, Viveros, Mercado o la Facultad de Música y entra por la puerta. En la Facultad, acércate al piano para tocarlo."></canvas>
+       aria-label="Mapa: camina con el coyote hacia Fuente, Mercado, Viveros, la Biblioteca Alfonso Reyes o la Facultad de Música y entra por la puerta. En la Facultad, acércate al piano para tocarlo."></canvas>
     <div id="pw" hidden role="dialog" aria-modal="true" aria-label="Contraseña">
       <div class="pw-inner">
         <form class="pw-box" id="pw-form" autocomplete="off">
@@ -304,6 +304,68 @@ function spiral(cx, cy) {
   const step = STILL ? 0 : Math.floor(spiralT / 6 * SPIRAL_STEPS) % SPIRAL_STEPS;   // one full turn every 6 s
   for (const [x, y] of spiralCells(step)) rect(cx + x, cy + y, 1, 1);
 }
+/* the library: a bookshelf, an open book on its table, and a potted nopal out front */
+const SHELF = parse(`
+##########################
+#........................#
+#.##.#.###..##.#.##..###.#
+#.##.#.###.###.#.##.####.#
+#.##.#.###.###.#.##.####.#
+#.##.#.###.###.#.##.####.#
+##########################
+#........................#
+#.###.##.#..##.###.#.##..#
+#.###.##.#.###.###.#.##..#
+#.###.##.#.###.###.#.##.##
+#.###.##.#.###.###.#.##.##
+##########################
+#........................#
+#.#.##.###.#.##..##.###..#
+#.#.##.###.#.##.###.###.##
+#.#.##.###.#.##.###.###.##
+#.#.##.###.#.##.###.###.##
+##########################`);
+const NOPAL = parse(`
+.......#####.......
+......#######......
+......###.###......
+.###..#######..###.
+#####.#######.#####
+##.##.#######.##.##
+#####..#####..#####
+#####.#######.#####
+.####.#######.####.
+..###.#######.###..
+....#.#######.#....
+.....#########.....
+....###########....
+....####.######....
+....###########....
+....#######.###....
+....###########....
+.....#########.....
+...................
+..###############..
+...#############...
+...#############...
+....###########....`);
+const READING = parse(`
+.########..########.
+#........##........#
+#.######.##.######.#
+#........##........#
+#.######.##.######.#
+#........##........#
+#.######.##.######.#
+#........##........#
+#########..#########
+....................
+####################
+####################
+.##..............##.
+.##..............##.
+.##..............##.
+.##..............##.`);
 const SPARK = parse(`
 ..#..
 .#.#.
@@ -322,6 +384,15 @@ A: `
 ######
 ##..##
 ##..##`,
+B: `
+#####.
+######
+##..##
+#####.
+######
+##..##
+######
+#####.`,
 C: `
 .#####
 ######
@@ -448,6 +519,15 @@ V: `
 ..###..
 ..###..
 ...#...`,
+Y: `
+##..##
+##..##
+##..##
+######
+.####.
+..##..
+..##..
+..##..`,
 }).forEach(([k, v]) => FONT[k] = parse(v));
 
 const MARKS = { 'Ú': ['U', () => ACCENT], 'Ñ': ['N', () => TILDE] };   // letter + mark drawn on top
@@ -467,12 +547,14 @@ function text(s, cx, y, k = 1, gap = 2) {           // centred on cx
 
 /* ---------- world layout (from the sketch) ---------- */
 const BW = 62, BH = 42, DX = 16, DW = 30;          // building box + door gap in its bottom wall
-const PLACES = [
-  { id: 'fuente',  name: ['FUENTE'],                x: 28,  y: 18 },
-  { id: 'viveros', name: ['VIVEROS'],               x: 130, y: 18 },
-  { id: 'mercado', name: ['MERCADO'],               x: 28,  y: 90 },
-  { id: 'musica',  name: ['FACULTAD DE', 'MÚSICA'], x: 130, y: 90 },
+const PLACES = [                                     // three short names on top, the two long ones below
+  { id: 'fuente',     name: ['FUENTE'],                      x: 10,  y: 14 },
+  { id: 'mercado',    name: ['MERCADO'],                     x: 79,  y: 14 },
+  { id: 'viveros',    name: ['VIVEROS'],                     x: 148, y: 14 },
+  { id: 'biblioteca', name: ['BIBLIOTECA', 'ALFONSO REYES'], x: 28,  y: 92 },
+  { id: 'musica',     name: ['FACULTAD DE', 'MÚSICA'],       x: 130, y: 92 },
 ];
+const place = id => PLACES.find(b => b.id === id);
 const EXIT = { x: W / 2 - 15, w: 30 };             // door gap in an interior's bottom wall
 
 function frame(gap) {
@@ -492,12 +574,13 @@ const SCENES = {
     draw(t) {
       frame(false);
       PLACES.forEach(b => { box(b); b.name.forEach((ln, i) => text(ln, b.x + BW / 2, b.y + BH + 4 + i * 12)); });
-      const [f, v, m, mu] = PLACES, k = Math.floor(t / 0.35) % 2;
+      const [f, v, m, bi, mu] = ['fuente', 'viveros', 'mercado', 'biblioteca', 'musica'].map(place), k = Math.floor(t / 0.35) % 2;
       put(TREE, f.x + 8, f.y + 6); put(FOUNT[k], f.x + 30, f.y + 18);
       put(PINE, v.x + 9, v.y + 6); put(PINE, v.x + 36, v.y + 21);
       put(STALL, m.x + 18, m.y + 13);
       put(PIANO, mu.x + 6, mu.y + 16);
       put(NOTES[0], mu.x + 44, mu.y + 5 + Math.round(Math.sin(t * 2.4) * 1.5));
+      put(SHELF, bi.x + 6, bi.y + 8); put(NOPAL, bi.x + 38, bi.y + 13);          // the nopal stands out front
     },
   },
   fuente: {
@@ -535,6 +618,17 @@ const SCENES = {
         const u = ((t + ph) % 3.2) / 3.2;
         put(NOTES[n], Math.round(x + Math.sin((t + ph) * 2) * 3), Math.round(88 - u * 30));
       });
+    },
+  },
+  biblioteca: {
+    top: 54,
+    solids: [{ x: 14, y: 60, w: 52, h: 38 }, { x: 154, y: 60, w: 52, h: 38 }, { x: 90, y: 66, w: 40, h: 32 },
+             { x: 150, y: 118, w: 38, h: 46 }],
+    draw() {
+      frame(true); text('BIBLIOTECA', W / 2, 8, 2); text('ALFONSO REYES', W / 2, 34, 2);
+      put(SHELF, 14, 60, 2); put(SHELF, 154, 60, 2);
+      put(READING, 90, 66, 2);
+      put(NOPAL, 150, 118, 2);                       // the nopal again, by the door
     },
   },
   mercado: {
@@ -737,7 +831,7 @@ function step(dt) {
         return go(b.id, W / 2, H - 6 - CH - 6, 'up');
   } else if (scene !== 'world' && dy > 0.2) {                // walk down and out
     if (cx > EXIT.x + 2 && cx < EXIT.x + EXIT.w - 2 && p.y + CH >= H - 6 - 1.5) {
-      const b = PLACES.find(q => q.id === scene);
+      const b = place(scene);
       return go('world', b.x + DX + DW / 2, b.y + BH + 3, 'down');
     }
   }
