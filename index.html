@@ -752,11 +752,24 @@ function box(b) {
   rect(b.x, b.y + BH - 2, DX, 2); rect(b.x + DX + DW, b.y + BH - 2, BW - DX - DW, 2);
 }
 
+/* the streets: a road under each row of buildings, a short path from every door, and two lanes joining the roads */
+const ROADS = [{ x: 8, y: 80, w: 304, h: 12 }, { x: 8, y: 192, w: 304, h: 12 },
+               { x: 102, y: 92, w: 11, h: 100 }, { x: 207, y: 92, w: 11, h: 100 }]
+  .concat(PLACES.map(b => ({ x: b.x + DX + 3, y: b.y + BH, w: DW - 6, h: 14 })));
+function edges(r, gap) {                              // dashed edges of a path, left open where another path joins
+  const dash = (x0, y0, len, horiz) => {
+    for (let i = 0; i < len; i++) {
+      const x = horiz ? x0 + i : x0, y = horiz ? y0 : y0 + i;
+      if (i % 4 === 3 || ROADS.some(o => o !== r && x >= o.x && x < o.x + o.w && y >= o.y && y < o.y + o.h)) continue;
+      rect(x, y, 1, 1);
+    }
+  };
+  dash(r.x, r.y - 1, r.w, true); dash(r.x, r.y + r.h, r.w, true);
+  dash(r.x - 1, r.y, r.h, false); dash(r.x + r.w, r.y, r.h, false);
+}
 const DECOR = [                                       // [sprite, x, y, solid]
-  [TREE, 11, 40, 1], [TREE, 96, 38, 1], [CACTUS, 113, 52, 1], [CACTUS, 199, 36, 1], [TREE, 220, 50, 1], [CACTUS, 300, 52, 1],
-  [CACTUS, 34, 99, 1], [TREE, 72, 98, 1], [BENCH, 178, 101, 1], [TREE, 254, 98, 1], [CACTUS, 290, 99, 1],
   [TREE, 18, 212, 1], [CACTUS, 56, 214, 1], [BENCH, 150, 215, 1], [CACTUS, 246, 214, 1], [TREE, 292, 212, 1],
-  [FLOWERS[0], 84, 216], [FLOWERS[1], 128, 214], [FLOWERS[0], 186, 216], [FLOWERS[1], 226, 214], [FLOWERS[0], 272, 99],
+  [FLOWERS[0], 84, 216], [FLOWERS[1], 128, 214], [FLOWERS[0], 186, 216], [FLOWERS[1], 226, 214],
 ];
 const FENCE_Y = 228;
 
@@ -769,6 +782,7 @@ const SCENES = {
     draw(t) {
       frame(false);
       for (let x = 7; x + 4 <= WW - 6; x += 4) put(PICKET, x, FENCE_Y);
+      ROADS.forEach(r => edges(r));                                          // plain dashed edges, no texture
       DECOR.forEach(([g, x, y]) => put(g, x, y));
       PLACES.forEach(b => {
         box(b);
