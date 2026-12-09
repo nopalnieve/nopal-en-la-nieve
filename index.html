@@ -380,7 +380,9 @@ const NOPAL = parse(`
 ...#############...
 ....###########....`);
 /* the library: one book in the middle and three halls going up; the middle one is Passengers, Pets and Parasites */
-const HALLS = [{ x: 16, w: 30 }, { x: 64, w: 92 }, { x: 174, w: 30 }], HALL_Y = 64, MID = HALLS[1];
+const WALL_Y = 44;                                   // the library's back wall, with three doors in it
+const DOORS = [{ x: 28, w: 26 }, { x: 95, w: 30 }, { x: 166, w: 26 }], MID = DOORS[1];   // side doors closed; the middle one open
+const DOOR_TOP = 26;
 const READING = parse(`
 .########..########.
 #........##........#
@@ -844,25 +846,29 @@ const SCENES = {
   },
   biblioteca: {
     top: 6,
-    solids: [{ x: 90, y: 100, w: 40, h: 32 }, { x: MID.x, y: 0, w: MID.w, h: 46 }]      // the book, and the sign at the end of the middle hall
-      .concat(HALLS.map((h, i) => [i ? HALLS[i - 1].x + HALLS[i - 1].w : 0, h.x]).concat([[HALLS[2].x + HALLS[2].w, IW]])
-        .map(([a, b]) => ({ x: a, y: 0, w: b - a, h: HALL_Y + 2 }))),
+    solids: [{ x: 90, y: 100, w: 40, h: 32 },                                      // the book
+             { x: 0, y: 0, w: MID.x, h: WALL_Y + 2 }, { x: MID.x + MID.w, y: 0, w: IW - MID.x - MID.w, h: WALL_Y + 2 }],
     draw() {
       frame(true);
-      HALLS.map((h, i) => [i ? HALLS[i - 1].x + HALLS[i - 1].w + 2 : 5, h.x - 2]).concat([[HALLS[2].x + HALLS[2].w + 2, W - 5]])
-        .forEach(([a, b]) => rect(a, HALL_Y, b - a, 2));                         // the room's top wall, open at each hall
-      HALLS.forEach(h => { rect(h.x - 2, 3, 2, HALL_Y + 2); rect(h.x + h.w, 3, 2, HALL_Y + 2); });   // each hall's walls
-      rect(MID.x, 6, MID.w, 40); rect(MID.x + 1, 7, MID.w - 2, 38, '#fff');      // the middle hall's name, at its end
-      SHELF_NAME.forEach((ln, i) => text(ln, MID.x + MID.w / 2, 11 + i * 11, 1, 1));
+      rect(0, 0, W, WALL_Y, '#fff');                                               // the back wall is the top of the room
+      rect(3, WALL_Y, MID.x - 3, 2); rect(MID.x + MID.w, WALL_Y, W - 3 - MID.x - MID.w, 2);   // open at the middle door
+      DOORS.forEach((d, i) => {                                                    // a frame around each door
+        rect(d.x - 2, DOOR_TOP, 2, WALL_Y - DOOR_TOP + 2); rect(d.x + d.w, DOOR_TOP, 2, WALL_Y - DOOR_TOP + 2);
+        rect(d.x - 2, DOOR_TOP, d.w + 4, 2);
+        if (i !== 1) { rect(d.x, DOOR_TOP + 2, d.w, WALL_Y - DOOR_TOP - 2, '#000'); rect(d.x + 2, DOOR_TOP + 4, d.w - 4, WALL_Y - DOOR_TOP - 4, '#fff');
+                       rect(d.x + d.w - 6, DOOR_TOP + 10, 2, 2); }                 // closed: a panel and a knob
+      });
+      SHELF_NAME.slice(0, 1).concat([SHELF_NAME.slice(1).join(' ')])              // the middle door's name, over it
+        .forEach((ln, i) => text(ln, MID.x + MID.w / 2, 4 + i * 11, 1, 1));
       put(READING, 90, 100, 2);                                                    // one book, in the middle of the room
     },
   },
   ppp: {                                                                           // through the middle hall: the bookshelf with the titles
     top: 6,
-    solids: [{ x: 50, y: 30, w: 120, h: 84 }],
+    solids: [{ x: 71, y: 36, w: 78, h: 57 }],
     draw() {
       frame(true); sign('PASSENGERS, PETS AND PARASITES');
-      for (let i = 0; i < 4; i++) put(SHELF, 50 + (i % 2) * 60, 30 + Math.floor(i / 2) * 42, 2);   // a wall of shelves
+      put(SHELF, 71, 36, 3);                                                       // one big bookshelf
     },
   },
   cineteca: {
@@ -1124,7 +1130,7 @@ function step(dt) {
         return go(b.id, IW / 2, IH - 6 - CH - 6, 'up');
   } else if (scene !== 'world' && dy > 0.2) {                // walk down and out
     if (cx > EXIT.x + 2 && cx < EXIT.x + EXIT.w - 2 && p.y + CH >= H - 6 - 1.5) {
-      if (scene === 'ppp') return go('biblioteca', MID.x + MID.w / 2, 50, 'down');   // back down the middle hall
+      if (scene === 'ppp') return go('biblioteca', MID.x + MID.w / 2, WALL_Y + 4, 'down');   // back out through the middle door
       const b = place(scene);
       return go('world', b.x + DX + DW / 2, b.y + BH + 3, 'down');
     }
@@ -1134,11 +1140,11 @@ function step(dt) {
     if (hitY && dy < -0.2 && pkArmed && pcx > 82 && pcx < 138 && p.y < 74) return openPk();
     if (p.y > 78) pkArmed = true;
   }
-  if (scene === 'biblioteca' && dy < -0.2 && p.y < 48 && cx > MID.x && cx < MID.x + MID.w)   // up the middle hall to its shelves
+  if (scene === 'biblioteca' && dy < -0.2 && p.y < WALL_Y && cx > MID.x + 2 && cx < MID.x + MID.w - 2)   // through the middle door
     return go('ppp', IW / 2, IH - 6 - CH - 6, 'up');
   if (scene === 'ppp') {                               // walk up against the shelves to read the titles; step back to re-arm
-    if (hitY && dy < -0.2 && bkArmed && cx > 52 && cx < 168 && p.y < 118) return openBk();
-    if (p.y > 122) bkArmed = true;
+    if (hitY && dy < -0.2 && bkArmed && cx > 71 && cx < 149 && p.y < 96) return openBk();   // every time she walks into it
+    if (!on('u')) bkArmed = true;                     // re-armed as soon as the up arrow is let go
   }
   if (scene === 'musica' && !unlocked) {               // step onto the spiral's centre to be asked; step off to re-arm
     const d = Math.hypot(p.x + p.w / 2 - SPIRAL.x, p.y + CH / 2 - SPIRAL.y);
