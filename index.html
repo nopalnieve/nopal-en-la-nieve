@@ -858,6 +858,12 @@ const SCENES = {
         if (i !== 1) { rect(d.x, DOOR_TOP + 2, d.w, WALL_Y - DOOR_TOP - 2, '#000'); rect(d.x + 2, DOOR_TOP + 4, d.w - 4, WALL_Y - DOOR_TOP - 4, '#fff');
                        rect(d.x + d.w - 6, DOOR_TOP + 10, 2, 2); }                 // closed: a panel and a knob
       });
+      rect(MID.x, DOOR_TOP + 2, MID.w, WALL_Y - DOOR_TOP);                          // the middle door stands open onto a dark passage
+      put(ARROW.u, MID.x + MID.w / 2 - 3, DOOR_TOP + 8, 1, '#fff');
+      const lx = MID.x + MID.w + 2;                                                 // its door leaf, swung open against the wall
+      rect(lx, DOOR_TOP - 2, 7, WALL_Y - DOOR_TOP + 4); rect(lx + 1, DOOR_TOP - 1, 5, WALL_Y - DOOR_TOP + 2, '#fff'); rect(lx + 2, DOOR_TOP + 9, 2, 2);
+      rect(MID.x - 2, WALL_Y + 3, MID.w + 4, 8);                                    // a welcome mat in front of it
+      for (let x = MID.x; x < MID.x + MID.w; x += 3) rect(x, WALL_Y + 5, 1, 4, '#fff');
       SHELF_NAME.slice(0, 1).concat([SHELF_NAME.slice(1).join(' ')])              // the middle door's name, over it
         .forEach((ln, i) => text(ln, MID.x + MID.w / 2, 4 + i * 11, 1, 1));
       put(READING, 90, 100, 2);                                                    // one book, in the middle of the room
