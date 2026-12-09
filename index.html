@@ -161,6 +161,40 @@ const COYOTE = [parse(BODY + `
 ....##..##...##..##.##
 ...##...##..##...##..#`)].map(noHoles);
 const CW = 22, CH = 13;
+const NW = 10;                                   // width when she faces up or down: the same spotted coyote, from the front and from behind
+const LEGS = [`
+.##....##.
+.##.......`, `
+.##....##.
+.......##.`];
+const FRONT = LEGS.map(l => parse(`
+.#......#.
+.##....##.
+.###..###.
+.########.
+.##.##.##.
+..######..
+...####...
+..######..
+.###.####.
+.######.#.
+.########.` + l));
+const BACK = [`
+.##.##.##.
+.##.##....`, `
+.##.##.##.
+....##.##.`].map(l => parse(`
+.#......#.
+.##....##.
+.###..###.
+.########.
+.########.
+..######..
+...####...
+..######..
+.###.####.
+.######.#.
+.########.` + l));
 const TREE = parse(`
 ..####..
 .######.
@@ -718,27 +752,6 @@ function box(b) {
   rect(b.x, b.y + BH - 2, DX, 2); rect(b.x + DX + DW, b.y + BH - 2, BW - DX - DW, 2);
 }
 
-/* the streets: a road under each row of buildings, a short path from every door, and two lanes joining the roads */
-const ROADS = [{ x: 8, y: 80, w: 304, h: 12 }, { x: 8, y: 192, w: 304, h: 12 },
-               { x: 102, y: 92, w: 11, h: 100 }, { x: 207, y: 92, w: 11, h: 100 }]
-  .concat(PLACES.map(b => ({ x: b.x + DX + 3, y: b.y + BH, w: DW - 6, h: 14 })));
-function pebbles(r) {                                 // a few stones on the path, always in the same places
-  for (let i = 0, n = Math.floor(r.w * r.h / 60); i < n; i++) {
-    const h = Math.imul(i + 1, 2654435761) ^ (r.x * 7919 + r.y * 104729);
-    rect(r.x + 2 + ((h >>> 3) % Math.max(1, r.w - 4)), r.y + 2 + ((h >>> 13) % Math.max(1, r.h - 4)), 1, 1);
-  }
-}
-function edges(r, gap) {                              // dashed edges of a path, left open where another path joins
-  const dash = (x0, y0, len, horiz) => {
-    for (let i = 0; i < len; i++) {
-      const x = horiz ? x0 + i : x0, y = horiz ? y0 : y0 + i;
-      if (i % 4 === 3 || ROADS.some(o => o !== r && x >= o.x && x < o.x + o.w && y >= o.y && y < o.y + o.h)) continue;
-      rect(x, y, 1, 1);
-    }
-  };
-  dash(r.x, r.y - 1, r.w, true); dash(r.x, r.y + r.h, r.w, true);
-  dash(r.x - 1, r.y, r.h, false); dash(r.x + r.w, r.y, r.h, false);
-}
 const DECOR = [                                       // [sprite, x, y, solid]
   [TREE, 11, 40, 1], [TREE, 96, 38, 1], [CACTUS, 113, 52, 1], [CACTUS, 199, 36, 1], [TREE, 220, 50, 1], [CACTUS, 300, 52, 1],
   [CACTUS, 34, 99, 1], [TREE, 72, 98, 1], [BENCH, 178, 101, 1], [TREE, 254, 98, 1], [CACTUS, 290, 99, 1],
@@ -755,7 +768,6 @@ const SCENES = {
       .concat([{ x: 6, y: FENCE_Y, w: WW - 12, h: 9 }]),
     draw(t) {
       frame(false);
-      ROADS.forEach(r => { edges(r); pebbles(r); });
       for (let x = 7; x + 4 <= WW - 6; x += 4) put(PICKET, x, FENCE_Y);
       DECOR.forEach(([g, x, y]) => put(g, x, y));
       PLACES.forEach(b => {
@@ -855,7 +867,7 @@ const SCENES = {
 };
 
 /* ---------- player ---------- */
-const p = { x: WW / 2 - CW / 2, y: 79, w: CW, h: CH, face: -1, walk: 0 };
+const p = { x: WW / 2 - CW / 2, y: 79, w: CW, h: CH, face: -1, dir: 'side', walk: 0 };
 let scene = 'world', busy = false, target = null;
 const keys = {}, touch = {};                      // keyboard arrows, and the on-screen pad on touch screens
 const on = k => keys[k] || touch[k];
@@ -877,14 +889,22 @@ function blocked(x, y, w = p.w) {
   if (x < 6 || x + w > W - 6 || y < s.top || y + CH > H - 6) return true;
   return s.solids.some(o => x < o.x + o.w && x + w > o.x && y < o.y + o.h && y + CH > o.y);
 }
+function turn(dir) {                              // side view is wide, up/down views are narrow
+  if (dir === p.dir) return;
+  const nw = dir === 'side' ? CW : NW, cx = p.x + p.w / 2;
+  for (const o of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7]) {   // nudge off a wall if needed
+    const nx = cx - nw / 2 + o;
+    if (!blocked(nx, p.y, nw)) { p.x = nx; p.w = nw; p.dir = dir; return; }
+  }
+}
 function enter(to) {                              // switch scene; the map outside has its own, bigger size
   scene = to; [W, H] = to === 'world' ? [WW, WH] : [IW, IH];
   flies = [];                                      // butterflies don't follow her through the door
   if (cv.width !== W * C) { cv.width = W * C; cv.height = H * C; fit(); }
 }
-function go(to, cx, y) {
+function go(to, cx, y, dir) {
   busy = true; target = null; stage.classList.add('out');
-  setTimeout(() => { enter(to); p.x = cx - CW / 2; p.y = y;
+  setTimeout(() => { enter(to); p.dir = dir; p.w = NW; p.x = cx - NW / 2; p.y = y;
                      stage.classList.remove('out'); busy = false; }, 220);
 }
 
@@ -1070,6 +1090,7 @@ function step(dt) {
   const moving = Math.abs(dx) > 0.05 || Math.abs(dy) > 0.05;
   if (Math.abs(dx) > 0.2) p.face = dx < 0 ? -1 : 1;
   p.walk = moving ? p.walk + dt : 0;
+  if (moving) turn(Math.abs(dy) > Math.abs(dx) ? (dy > 0 ? 'down' : 'up') : 'side');
 
   const sp = 52 * dt, cx = p.x + p.w / 2;
   let hitX = false, hitY = false;
@@ -1079,11 +1100,11 @@ function step(dt) {
   if (scene === 'world' && dy < -0.2) {                      // walk up into a door
     for (const b of PLACES)
       if (cx > b.x + DX + 2 && cx < b.x + DX + DW - 2 && p.y >= b.y + BH - 1 && p.y <= b.y + BH + 1.5)
-        return go(b.id, IW / 2, IH - 6 - CH - 6);
+        return go(b.id, IW / 2, IH - 6 - CH - 6, 'up');
   } else if (scene !== 'world' && dy > 0.2) {                // walk down and out
     if (cx > EXIT.x + 2 && cx < EXIT.x + EXIT.w - 2 && p.y + CH >= H - 6 - 1.5) {
       const b = place(scene);
-      return go('world', b.x + DX + DW / 2, b.y + BH + 3);
+      return go('world', b.x + DX + DW / 2, b.y + BH + 3, 'down');
     }
   }
   if (scene === 'musica') {                            // walk up against the piano to play it; step back to re-arm
@@ -1108,7 +1129,8 @@ function draw(t) {
   rect(0, 0, W, H, '#fff'); clear = [];
   SCENES[scene].draw(t);
   const f = p.walk ? Math.floor(p.walk / 0.14) % 2 : 0;
-  halo(COYOTE[f], Math.round(p.x), Math.round(p.y), p.face > 0);   // always the side view; white halo so she reads over labels
+  const g = p.dir === 'side' ? COYOTE[f] : p.dir === 'down' ? FRONT[f] : BACK[f];
+  halo(g, Math.round(p.x), Math.round(p.y), p.dir === 'side' && p.face > 0);   // white halo so she reads over labels
 }
 
 /* ---------- strip under the title: she runs in, stops in the middle, howls, runs on ---------- */
@@ -1318,7 +1340,7 @@ function fit() {
 const ro = new ResizeObserver(fit); ro.observe(cv); ro.observe(sv); ro.observe(kv); fit();
 
 const start = location.hash.slice(1);                          // e.g. #mercado opens inside
-if (SCENES[start] && start !== 'world') { enter(start); p.x = W / 2 - CW / 2; p.y = H - 6 - CH - 6; }
+if (SCENES[start] && start !== 'world') { enter(start); p.dir = 'up'; p.w = NW; p.x = W / 2 - NW / 2; p.y = H - 6 - CH - 6; }
 
 /* take keyboard focus straight away, so the arrows work without clicking the map first */
 function grab() { if (pwOpen || pkOpen || bkOpen) return; if (!document.hasFocus() || document.activeElement !== cv) { try { window.focus(); cv.focus({ preventScroll: true }); } catch (_) {} } }
