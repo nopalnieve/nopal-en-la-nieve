@@ -7,12 +7,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen&display=swap">
 <style>
+  /* the whole page fits the window and never scrolls: --mapw is set from the window size by layout() below */
   :root { --mapw: min(1000px, 94vw, calc(56vh * 220 / 170)); }
   * { box-sizing: border-box; margin: 0; }
-  html, body { min-height: 100%; background: #fff; color: #000; }
-  header { padding: clamp(16px, 4vh, 40px) 16px 0; text-align: center; }
-  h1 img { display: block; margin: 0 auto; width: min(820px, 92vw); height: auto; }
-  main { padding: clamp(6px, 1.5vh, 16px) 0 24px; text-align: center; }
+  html, body { height: 100%; overflow: hidden; background: #fff; color: #000; }
+  header { padding: clamp(8px, 3.5vh, 40px) 16px 0; text-align: center; }
+  h1 img { display: block; margin: 0 auto; width: min(820px, 92vw, 88vh); height: auto; }
+  main { padding: clamp(4px, 1.5vh, 16px) 0 clamp(6px, 2vh, 24px); text-align: center; }
   #stage { display: inline-block; transition: opacity .2s linear; line-height: 0; }
   #stage.out { opacity: 0; }
   #stage { position: relative; }
@@ -61,8 +62,8 @@
     width: var(--mapw); height: auto;
     background: #fff; outline: none;
   }
-  #strip-wrap { text-align: center; line-height: 0; padding-top: clamp(8px, 2vh, 20px); }
-  #keys-wrap { line-height: 0; margin-top: clamp(10px, 2vh, 20px); }
+  #strip-wrap { text-align: center; line-height: 0; padding-top: clamp(4px, 2vh, 20px); }
+  #keys-wrap { line-height: 0; margin-top: clamp(6px, 2vh, 20px); }
   #keys { width: calc(var(--mapw) * 46 / 220); height: auto; background: #fff; }
   @media (pointer: coarse) {            /* phones and tablets: the arrow pad is big and pressable */
     #keys { width: min(300px, 74vw); touch-action: none; user-select: none;
@@ -160,41 +161,6 @@ const COYOTE = [parse(BODY + `
 ....##..##...##..##.##
 ...##...##..##...##..#`)].map(noHoles);
 const CW = 22, CH = 13;
-const NW = 10;                                   // width when she faces up or down
-const LEGS = [`
-.##....##.
-.##.......`, `
-.##....##.
-.......##.`];
-const FRONT = LEGS.map(l => parse(`
-##......##
-###....###
-##########
-##.####.##
-##########
-.###..###.
-..######..
-.########.
-.###.####.
-.#####.##.
-.########.` + l));
-const BACK = [`
-.##.##.##.
-.##.##....`, `
-.##.##.##.
-....##.##.`].map(l => parse(`
-##......##
-###....###
-##########
-##########
-.########.
-..######..
-.########.
-.##.#####.
-.#####.##.
-.########.
-.########.` + l));
-
 const TREE = parse(`
 ..####..
 .######.
@@ -331,7 +297,7 @@ function spiralCells(step) {
 }
 let spiralT = 0;                                       // advanced by the main loop; faster while celebrating
 function spiral(cx, cy) {
-  const step = STILL ? 0 : Math.floor(spiralT / 6 * SPIRAL_STEPS) % SPIRAL_STEPS;   // one full turn every 6 s
+  const step = STILL ? 0 : Math.floor(spiralT / 4 * SPIRAL_STEPS) % SPIRAL_STEPS;   // one full turn every 4 s
   for (const [x, y] of spiralCells(step)) rect(cx + x, cy + y, 1, 1);
 }
 /* the library: a bookshelf, an open book on its table, and a potted nopal out front */
@@ -379,6 +345,7 @@ const NOPAL = parse(`
 ...#############...
 ...#############...
 ....###########....`);
+const PLAQUE = { x: 7, y: 70, w: 82, h: 51 };        // under the left shelf: the name of its book
 const READING = parse(`
 .########..########.
 #........##........#
@@ -436,6 +403,90 @@ const SPARK = parse(`
 #...#
 .#.#.
 ..#..`);
+
+/* the map between the buildings: small nopales, a fence, a bench; the market's stalls, fruit and papel picado */
+const FLOWERS = [parse(`
+.#.#.
+#####
+##.##
+#####
+.#.#.
+..#..
+.##..
+..#..`), parse(`
+#.#.#
+#####
+#####
+.###.
+..#..
+..##.
+..#..
+..#..`)];
+const CACTUS = parse(`
+....###....
+...#####...
+...##.##...
+##.#####.##
+##.#####.##
+##.#####.##
+.#########.
+....###....
+....###....
+...#####...`);
+const PICKET = parse(`
+.#..
+###.
+###.
+####
+###.
+###.
+####
+###.
+###.`);                                             // one picket and its share of the two rails; repeat every 4
+const BENCH = parse(`
+############
+############
+.#........#.
+############
+.#........#.
+.#........#.`);
+const MINISTALL = parse(`
+#################
+#.#.#.#.#.#.#.#.#
+.#.#.#.#.#.#.#.#.
+.#.............#.
+.#.##.##.##.##.#.
+.###############.
+.#.............#.
+.#.............#.`);
+const FRUIT = parse(`
+....##....
+....##....
+..##..##..
+..##..##..
+##..##..##
+##..##..##
+##########
+#........#
+##########`);
+const FLAG = parse(`
+#####
+##.##
+#.#.#
+##.##
+#.#.#`);                                              // one cut-paper flag of the papel picado
+function picado(x0, x1, y, k = 1) {                 // a string of flags strung across from x0 to x1
+  rect(x0, y, x1 - x0, k);
+  for (let x = x0 + 2 * k; x + 5 * k <= x1; x += 8 * k) put(FLAG, x, y + k, k);
+}
+const POT = parse(`
+.#.#.
+#####
+.###.
+..#..
+#####
+.###.
+.###.`);
 
 const FONT = {};
 Object.entries({
@@ -626,25 +677,28 @@ const glyph = ch => FONT[MARKS[ch] ? MARKS[ch][0] : ch];
 function textW(s, k = 1, gap = 2) {
   let w = 0; for (const ch of s) w += ((glyph(ch) ? glyph(ch).w : 3) + gap) * k; return w - gap * k;
 }
-function text(s, cx, y, k = 1, gap = 2) {           // centred on cx
+let clear = [];                                     // where words are on the map now, so butterflies keep out of them
+function keepClear(x, y, w, h) { if (ctx === wctx) clear.push({ x, y, w, h }); }
+function text(s, cx, y, k = 1, gap = 2, col = '#000') {   // centred on cx
   let x = Math.round(cx - textW(s, k, gap) / 2);
+  keepClear(x, y - 3 * k, textW(s, k, gap), 11 * k);
   for (const ch of s) {
     const g = glyph(ch);
-    if (g) put(g, x, y, k);
-    if (MARKS[ch]) put(MARKS[ch][1](), x, y - 3 * k, k);
+    if (g) put(g, x, y, k, col);
+    if (MARKS[ch]) put(MARKS[ch][1](), x, y - 3 * k, k, col);
     x += ((g ? g.w : 3) + gap) * k;
   }
 }
 
 /* ---------- world layout (from the sketch) ---------- */
 const BW = 62, BH = 42, DX = 16, DW = 30;          // building box + door gap in its bottom wall
-const PLACES = [                                     // three short names on top, three two-line names below
-  { id: 'fuente',     name: ['FUENTE'],                      x: 31,  y: 34 },
-  { id: 'mercado',    name: ['MERCADO'],                     x: 129, y: 34 },
-  { id: 'viveros',    name: ['VIVEROS'],                     x: 227, y: 34 },
-  { id: 'biblioteca', name: ['BIBLIOTECA', 'ALFONSO REYES'], x: 31,  y: 140 },
-  { id: 'musica',     name: ['FACULTAD DE', 'MÚSICA'],       x: 129, y: 140 },
-  { id: 'cineteca',   name: ['CINETECA', 'NACIONAL'],        x: 227, y: 140 },
+const PLACES = [                                     // names hang above the buildings like signs, so the paths can leave the doors
+  { id: 'fuente',     name: ['FUENTE'],                      x: 24,  y: 24 },
+  { id: 'mercado',    name: ['MERCADO'],                     x: 129, y: 24 },
+  { id: 'viveros',    name: ['VIVEROS'],                     x: 234, y: 24 },
+  { id: 'biblioteca', name: ['BIBLIOTECA', 'ALFONSO REYES'], x: 24,  y: 136 },
+  { id: 'musica',     name: ['FACULTAD DE', 'MÚSICA'],       x: 129, y: 136 },
+  { id: 'cineteca',   name: ['CINETECA', 'NACIONAL'],        x: 234, y: 136 },
 ];
 const place = id => PLACES.find(b => b.id === id);
 const EXIT = { x: IW / 2 - 15, w: 30 };             // door gap in an interior's bottom wall
@@ -654,22 +708,66 @@ function frame(gap) {
   if (gap) { rect(3, H - 5, EXIT.x - 3, 2); rect(EXIT.x + EXIT.w, H - 5, W - 3 - EXIT.x - EXIT.w, 2); }
   else rect(3, H - 5, W - 6, 2);
 }
+function sign(s) {                                  // a room's name: a small sign hung at the top, so the room keeps its space
+  const w = textW(s, 1, 1) + 10, x = Math.round(W / 2 - w / 2);
+  rect(x + 6, 5, 1, 2); rect(x + w - 7, 5, 1, 2);
+  rect(x, 7, w, 15); rect(x + 1, 8, w - 2, 13, '#fff'); text(s, W / 2, 11, 1, 1);
+}
 function box(b) {
   rect(b.x, b.y, BW, 2); rect(b.x, b.y, 2, BH); rect(b.x + BW - 2, b.y, 2, BH);
   rect(b.x, b.y + BH - 2, DX, 2); rect(b.x + DX + DW, b.y + BH - 2, BW - DX - DW, 2);
 }
 
+/* the streets: a road under each row of buildings, a short path from every door, and two lanes joining the roads */
+const ROADS = [{ x: 8, y: 80, w: 304, h: 12 }, { x: 8, y: 192, w: 304, h: 12 },
+               { x: 102, y: 92, w: 11, h: 100 }, { x: 207, y: 92, w: 11, h: 100 }]
+  .concat(PLACES.map(b => ({ x: b.x + DX + 3, y: b.y + BH, w: DW - 6, h: 14 })));
+function pebbles(r) {                                 // a few stones on the path, always in the same places
+  for (let i = 0, n = Math.floor(r.w * r.h / 60); i < n; i++) {
+    const h = Math.imul(i + 1, 2654435761) ^ (r.x * 7919 + r.y * 104729);
+    rect(r.x + 2 + ((h >>> 3) % Math.max(1, r.w - 4)), r.y + 2 + ((h >>> 13) % Math.max(1, r.h - 4)), 1, 1);
+  }
+}
+function edges(r, gap) {                              // dashed edges of a path, left open where another path joins
+  const dash = (x0, y0, len, horiz) => {
+    for (let i = 0; i < len; i++) {
+      const x = horiz ? x0 + i : x0, y = horiz ? y0 : y0 + i;
+      if (i % 4 === 3 || ROADS.some(o => o !== r && x >= o.x && x < o.x + o.w && y >= o.y && y < o.y + o.h)) continue;
+      rect(x, y, 1, 1);
+    }
+  };
+  dash(r.x, r.y - 1, r.w, true); dash(r.x, r.y + r.h, r.w, true);
+  dash(r.x - 1, r.y, r.h, false); dash(r.x + r.w, r.y, r.h, false);
+}
+const DECOR = [                                       // [sprite, x, y, solid]
+  [TREE, 11, 40, 1], [TREE, 96, 38, 1], [CACTUS, 113, 52, 1], [CACTUS, 199, 36, 1], [TREE, 220, 50, 1], [CACTUS, 300, 52, 1],
+  [CACTUS, 34, 99, 1], [TREE, 72, 98, 1], [BENCH, 178, 101, 1], [TREE, 254, 98, 1], [CACTUS, 290, 99, 1],
+  [TREE, 18, 212, 1], [CACTUS, 56, 214, 1], [BENCH, 150, 215, 1], [CACTUS, 246, 214, 1], [TREE, 292, 212, 1],
+  [FLOWERS[0], 84, 216], [FLOWERS[1], 128, 214], [FLOWERS[0], 186, 216], [FLOWERS[1], 226, 214], [FLOWERS[0], 272, 99],
+];
+const FENCE_Y = 228;
+
 const SCENES = {
   world: {
     top: 6,
-    solids: PLACES.map(b => ({ x: b.x, y: b.y, w: BW, h: BH })),
+    solids: PLACES.map(b => ({ x: b.x, y: b.y, w: BW, h: BH }))
+      .concat(DECOR.filter(d => d[3]).map(([g, x, y]) => ({ x, y, w: g.w, h: g.h })))
+      .concat([{ x: 6, y: FENCE_Y, w: WW - 12, h: 9 }]),
     draw(t) {
       frame(false);
-      PLACES.forEach(b => { box(b); b.name.forEach((ln, i) => text(ln, b.x + BW / 2, b.y + BH + 4 + i * 12)); });
+      ROADS.forEach(r => { edges(r); pebbles(r); });
+      for (let x = 7; x + 4 <= WW - 6; x += 4) put(PICKET, x, FENCE_Y);
+      DECOR.forEach(([g, x, y]) => put(g, x, y));
+      PLACES.forEach(b => {
+        box(b);
+        b.name.forEach((ln, i) => text(ln, b.x + BW / 2, b.y - (b.name.length - i) * 12, 1, 1));   // room for the accent in MÚSICA
+      });
       const [f, v, m, bi, mu, ci] = ['fuente', 'viveros', 'mercado', 'biblioteca', 'musica', 'cineteca'].map(place), k = Math.floor(t / 0.35) % 2;
-      put(TREE, f.x + 8, f.y + 6); put(FOUNT[k], f.x + 30, f.y + 18);
-      put(PINE, v.x + 9, v.y + 6); put(PINE, v.x + 36, v.y + 21);
-      put(STALL, m.x + 18, m.y + 13);
+      put(TREE, f.x + 8, f.y + 6); put(FOUNT[k], f.x + 30, f.y + 16); put(BENCH, f.x + 7, f.y + 30);
+      put(PINE, v.x + 9, v.y + 6); put(PINE, v.x + 36, v.y + 19); put(POT, v.x + 44, v.y + 6); put(POT, v.x + 8, v.y + 28); put(POT, v.x + 24, v.y + 30);
+      picado(m.x + 3, m.x + BW - 3, m.y + 4);                                     // the market: papel picado, two stalls, a fruit pyramid
+      put(MINISTALL, m.x + 4, m.y + 14); put(MINISTALL, m.x + 41, m.y + 14); put(FRUIT, m.x + 26, m.y + 22);
+      put(FRUIT, m.x + 6, m.y + 27); put(FRUIT, m.x + 46, m.y + 27);
       put(PIANO, mu.x + 6, mu.y + 16);
       put(NOTES[0], mu.x + 44, mu.y + 5 + Math.round(Math.sin(t * 2.4) * 1.5));
       put(SHELF, bi.x + 6, bi.y + 8); put(NOPAL, bi.x + 38, bi.y + 13);          // the nopal stands out front
@@ -677,85 +775,93 @@ const SCENES = {
     },
   },
   fuente: {
-    top: 30,
+    top: 25,
     solids: [{ x: 84, y: 66, w: 60, h: 36 }, { x: 24, y: 48, w: 24, h: 30 }, { x: 176, y: 78, w: 24, h: 30 }],
     draw(t) {
-      frame(true); text('FUENTE', W / 2, 10, 2);
+      frame(true); sign('FUENTE');
       put(FOUNT[Math.floor(t / 0.35) % 2], 84, 60, 3);
       put(TREE, 24, 48, 3); put(TREE, 176, 78, 3);
       put(SPARK, 62, 40); put(SPARK, 160, 46);
     },
   },
   viveros: {
-    top: 30,
+    top: 25,
     solids: [20, 62, 104, 146, 188].map(x => ({ x: x - 8, y: 40, w: 28, h: 26 }))
       .concat([{ x: 20, y: 88, w: 28, h: 26 }, { x: 172, y: 88, w: 28, h: 26 }]),
     draw() {
-      frame(true); text('VIVEROS', W / 2, 10, 2);
+      frame(true); sign('VIVEROS');
       [12, 54, 96, 138, 180].forEach(x => put(PINE, x, 40, 2));
       put(PINE, 20, 88, 2); put(PINE, 172, 88, 2);
     },
   },
   musica: {
-    top: 54,
-    solids: [{ x: 80, y: 62, w: 60, h: 30 }, { x: 34, y: 96, w: 16, h: 26 }, { x: 170, y: 96, w: 16, h: 26 }],
+    top: 25,
+    solids: [{ x: 80, y: 40, w: 60, h: 30 }, { x: 34, y: 74, w: 16, h: 26 }, { x: 170, y: 74, w: 16, h: 26 }],
     draw(t) {
-      frame(true); text('FACULTAD DE', W / 2, 8, 2); text('MÚSICA', W / 2, 34, 2);
-      put(PIANO, 80, 62, 2);
+      frame(true); sign('FACULTAD DE MÚSICA');
+      put(PIANO, 80, 40, 2);
       spiral(SPIRAL.x, SPIRAL.y);                    // floor drawing in the bottom-left corner; stepping on it asks for the password
+      if (!unlocked && !STILL) {                     // it twinkles now and then, so it looks like something you can step on
+        const i = Math.floor(t / 0.7) % 6, [dx, dy] = [[18, -20], [24, -2], [4, -24], [22, 12], [-6, -22], [26, -14]][i];
+        if (Math.floor(t / 0.35) % 2) put(SPARK, SPIRAL.x + dx - 2, SPIRAL.y + dy - 2);
+      }
       if (t < spinUntil) [[-24, -8], [20, -14], [-12, 18], [24, 12]].forEach(([dx, dy], i) => {     // sparkles after the right password
         if (Math.floor(t / 0.15 + i) % 2) put(SPARK, SPIRAL.x + dx - 2, SPIRAL.y + dy - 2);
       });
-      put(STAND, 34, 96, 2); put(STAND, 170, 96, 2);
+      put(STAND, 34, 74, 2); put(STAND, 170, 74, 2);
       [[54, 0, 0], [154, 1.4, 1], [66, 2.3, 1], [146, 0.8, 0]].forEach(([x, ph, n]) => {     // notes drift up from the piano
         const u = ((t + ph) % 3.2) / 3.2;
-        put(NOTES[n], Math.round(x + Math.sin((t + ph) * 2) * 3), Math.round(88 - u * 30));
+        put(NOTES[n], Math.round(x + Math.sin((t + ph) * 2) * 3), Math.round(66 - u * 30));
       });
     },
   },
   biblioteca: {
-    top: 54,
-    solids: [{ x: 14, y: 60, w: 52, h: 38 }, { x: 154, y: 60, w: 52, h: 38 }, { x: 90, y: 66, w: 40, h: 32 },
-             { x: 150, y: 118, w: 38, h: 46 }],
+    top: 25,
+    solids: [{ x: 22, y: 28, w: 52, h: 38 }, { x: 146, y: 28, w: 52, h: 38 }, { x: 90, y: 32, w: 40, h: 32 },
+             PLAQUE, { x: 150, y: 118, w: 38, h: 46 }],
     draw() {
-      frame(true); text('BIBLIOTECA', W / 2, 8, 2); text('ALFONSO REYES', W / 2, 34, 2);
-      put(SHELF, 14, 60, 2); put(SHELF, 154, 60, 2);
-      SHELF_NAME.forEach((ln, i) => text(ln, 49, 102 + i * 11));     // the left shelf's name, on the floor in front of it
-      put(READING, 90, 66, 2);
+      frame(true); sign('BIBLIOTECA ALFONSO REYES');
+      put(SHELF, 22, 28, 2); put(SHELF, 146, 28, 2);
+      plaque();                                      // the left shelf's plaque: its name, and LEER to open its book
+      put(READING, 90, 32, 2);
       put(NOPAL, 150, 118, 2);                       // the nopal again, by the door
     },
   },
   cineteca: {
-    top: 54,
-    solids: [{ x: 50, y: 52, w: 120, h: 42 }].concat([100, 126].flatMap(y => [{ x: 22, y, w: 64, h: 14 }, { x: 134, y, w: 64, h: 14 }])),
+    top: 25,
+    solids: [{ x: 50, y: 30, w: 120, h: 42 }].concat([80, 106].flatMap(y => [{ x: 22, y, w: 64, h: 14 }, { x: 134, y, w: 64, h: 14 }])),
     draw(t) {
-      frame(true); text('CINETECA', W / 2, 8, 2); text('NACIONAL', W / 2, 34, 2);
-      rect(50, 52, 120, 42); rect(53, 55, 114, 36, '#fff'); rect(55, 57, 110, 32);     // the screen, showing a film
-      ctx.save(); ctx.beginPath(); ctx.rect(55 * C, 57 * C, 110 * C, 32 * C); ctx.clip();
+      frame(true); sign('CINETECA NACIONAL');
+      rect(50, 30, 120, 42); rect(53, 33, 114, 36, '#fff'); rect(55, 35, 110, 32);     // the screen, showing a film
+      ctx.save(); ctx.beginPath(); ctx.rect(55 * C, 35 * C, 110 * C, 32 * C); ctx.clip();
       const u = STILL ? 0.5 : (t % 7) / 7, x = 165 + (35 - 165) * u, f = Math.floor(t / 0.14) % 2;
-      put(COYOTE[f], Math.round(x), 70, 1, '#fff');                                    // a coyote runs across it
-      rect(55, 84, 110, 1, '#fff');
+      put(COYOTE[f], Math.round(x), 48, 1, '#fff');                                    // a coyote runs across it
+      rect(55, 62, 110, 1, '#fff');
       ctx.restore();
-      [100, 126].forEach(y => [22, 38, 54, 70, 134, 150, 166, 182].forEach(x => put(SEAT, x, y, 2)));
+      [80, 106].forEach(y => [22, 38, 54, 70, 134, 150, 166, 182].forEach(x => put(SEAT, x, y, 2)));
     },
   },
   mercado: {
-    top: 30,
-    solids: [[18, 42], [84, 42], [150, 42], [18, 92], [150, 92]].map(([x, y]) => ({ x, y, w: 52, h: 22 })),
+    top: 34,
+    solids: [[18, 42], [84, 42], [150, 42], [18, 92], [150, 92]].map(([x, y]) => ({ x, y, w: 52, h: 22 }))
+      .concat([{ x: 82, y: 72, w: 20, h: 18 }, { x: 118, y: 72, w: 20, h: 18 }]),
     draw() {
-      frame(true); text('MERCADO', W / 2, 10, 2);
-      this.solids.forEach(s => put(STALL, s.x, s.y, 2));
+      frame(true); sign('MERCADO');
+      picado(6, 80, 26); picado(140, W - 6, 26);     // papel picado strung across, either side of the sign
+      [[18, 42], [84, 42], [150, 42], [18, 92], [150, 92]].forEach(([x, y]) => put(STALL, x, y, 2));
+      put(FRUIT, 82, 72, 2); put(FRUIT, 118, 72, 2);  // fruit piled high between the stalls
     },
   },
 };
 
 /* ---------- player ---------- */
-const p = { x: WW / 2 - CW / 2, y: 110, w: CW, h: CH, face: -1, dir: 'side', walk: 0 };
+const p = { x: WW / 2 - CW / 2, y: 79, w: CW, h: CH, face: -1, walk: 0 };
 let scene = 'world', busy = false, target = null;
 const keys = {}, touch = {};                      // keyboard arrows, and the on-screen pad on touch screens
 const on = k => keys[k] || touch[k];
 const KEYMAP = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd' };   // arrows only
 addEventListener('keydown', e => {
+  if (KEYMAP[e.key] && e.target !== pwInput) e.preventDefault();      // arrows never scroll the page, whatever is open
   if (pwOpen) { if (e.key === 'Escape') closePw(); return; }          // typing the password: arrows stay in the box
   if (pkOpen) { pkKeyDown(e); return; }                               // playing the piano
   if (bkOpen) { if (e.key === 'Escape' || e.key === 'ArrowDown') { e.preventDefault(); closeBk(); } return; }   // reading: walking away closes it
@@ -771,21 +877,14 @@ function blocked(x, y, w = p.w) {
   if (x < 6 || x + w > W - 6 || y < s.top || y + CH > H - 6) return true;
   return s.solids.some(o => x < o.x + o.w && x + w > o.x && y < o.y + o.h && y + CH > o.y);
 }
-function turn(dir) {                              // side view is wide, up/down views are narrow
-  if (dir === p.dir) return;
-  const nw = dir === 'side' ? CW : NW, cx = p.x + p.w / 2;
-  for (const o of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7]) {   // nudge off a wall if needed
-    const nx = cx - nw / 2 + o;
-    if (!blocked(nx, p.y, nw)) { p.x = nx; p.w = nw; p.dir = dir; return; }
-  }
-}
 function enter(to) {                              // switch scene; the map outside has its own, bigger size
   scene = to; [W, H] = to === 'world' ? [WW, WH] : [IW, IH];
-  if (cv.width !== W * C) { cv.width = W * C; cv.height = H * C; flies = []; fit(); }
+  flies = [];                                      // butterflies don't follow her through the door
+  if (cv.width !== W * C) { cv.width = W * C; cv.height = H * C; fit(); }
 }
-function go(to, cx, y, dir) {
+function go(to, cx, y) {
   busy = true; target = null; stage.classList.add('out');
-  setTimeout(() => { enter(to); p.dir = dir; p.w = NW; p.x = cx - NW / 2; p.y = y;
+  setTimeout(() => { enter(to); p.x = cx - CW / 2; p.y = y;
                      stage.classList.remove('out'); busy = false; }, 220);
 }
 
@@ -924,6 +1023,13 @@ addEventListener('blur', () => { if (pressed.size) { pressed.clear(); if (pkOpen
 
 /* ---------- the "Passengers, Pets and Parasites" shelf: walk up to it and its book opens ---------- */
 const SHELF_NAME = ['PASSENGERS,', 'PETS AND', 'PARASITES'];
+function plaque() {                                    // framed like a museum label, with a LEER button along the bottom
+  const { x, y, w, h } = PLAQUE, cx = x + w / 2;
+  rect(x, y, w, h); rect(x + 1, y + 1, w - 2, h - 16, '#fff');
+  SHELF_NAME.forEach((ln, i) => text(ln, cx, y + 4 + i * 11, 1, 1));
+  put(ARROW.u, cx - 19, y + h - 12, 1, '#fff'); text('LEER', cx + 4, y + h - 11, 1, 1, '#fff');
+  rect(x + 8, y - 4, 1, 4); rect(x + w - 9, y - 4, 1, 4);           // hung from the shelf above
+}
 const ESSAYS = [                                       // add more essays here, in the order they should be listed
   { title: 'A Few Notes on the Culture', by: 'Iain M. Banks',
     url: 'http://www.haddonstuff.f9.co.uk/assets/pdf/A%20Few%20Notes%20on%20the%20Culture.pdf' },
@@ -964,7 +1070,6 @@ function step(dt) {
   const moving = Math.abs(dx) > 0.05 || Math.abs(dy) > 0.05;
   if (Math.abs(dx) > 0.2) p.face = dx < 0 ? -1 : 1;
   p.walk = moving ? p.walk + dt : 0;
-  if (moving) turn(Math.abs(dy) > Math.abs(dx) ? (dy > 0 ? 'down' : 'up') : 'side');
 
   const sp = 52 * dt, cx = p.x + p.w / 2;
   let hitX = false, hitY = false;
@@ -974,22 +1079,22 @@ function step(dt) {
   if (scene === 'world' && dy < -0.2) {                      // walk up into a door
     for (const b of PLACES)
       if (cx > b.x + DX + 2 && cx < b.x + DX + DW - 2 && p.y >= b.y + BH - 1 && p.y <= b.y + BH + 1.5)
-        return go(b.id, IW / 2, IH - 6 - CH - 6, 'up');
+        return go(b.id, IW / 2, IH - 6 - CH - 6);
   } else if (scene !== 'world' && dy > 0.2) {                // walk down and out
     if (cx > EXIT.x + 2 && cx < EXIT.x + EXIT.w - 2 && p.y + CH >= H - 6 - 1.5) {
       const b = place(scene);
-      return go('world', b.x + DX + DW / 2, b.y + BH + 3, 'down');
+      return go('world', b.x + DX + DW / 2, b.y + BH + 3);
     }
   }
   if (scene === 'musica') {                            // walk up against the piano to play it; step back to re-arm
     const pcx = p.x + p.w / 2;
-    if (hitY && dy < -0.2 && pkArmed && pcx > 82 && pcx < 138 && p.y < 96) return openPk();
-    if (p.y > 100) pkArmed = true;
+    if (hitY && dy < -0.2 && pkArmed && pcx > 82 && pcx < 138 && p.y < 74) return openPk();
+    if (p.y > 78) pkArmed = true;
   }
-  if (scene === 'biblioteca') {                        // walk up against the left shelf to open its book; step back to re-arm
-    const pcx = p.x + p.w / 2;
-    if (hitY && dy < -0.2 && bkArmed && pcx > 16 && pcx < 64 && p.y < 102) return openBk();
-    if (p.y > 106) bkArmed = true;
+  if (scene === 'biblioteca') {                        // walk up against the shelf's plaque to open its book; step back to re-arm
+    const pcx = p.x + p.w / 2, below = PLAQUE.y + PLAQUE.h;
+    if (hitY && dy < -0.2 && bkArmed && pcx > PLAQUE.x + 2 && pcx < PLAQUE.x + PLAQUE.w - 2 && p.y < below + 3) return openBk();
+    if (p.y > below + 6) bkArmed = true;
   }
   if (scene === 'musica' && !unlocked) {               // step onto the spiral's centre to be asked; step off to re-arm
     const d = Math.hypot(p.x + p.w / 2 - SPIRAL.x, p.y + CH / 2 - SPIRAL.y);
@@ -1000,11 +1105,10 @@ function step(dt) {
 }
 
 function draw(t) {
-  rect(0, 0, W, H, '#fff');
+  rect(0, 0, W, H, '#fff'); clear = [];
   SCENES[scene].draw(t);
   const f = p.walk ? Math.floor(p.walk / 0.14) % 2 : 0;
-  const g = p.dir === 'side' ? COYOTE[f] : p.dir === 'down' ? FRONT[f] : BACK[f];
-  halo(g, Math.round(p.x), Math.round(p.y), p.dir === 'side' && p.face > 0);   // white halo so she reads over labels
+  halo(COYOTE[f], Math.round(p.x), Math.round(p.y), p.face > 0);   // always the side view; white halo so she reads over labels
 }
 
 /* ---------- strip under the title: she runs in, stops in the middle, howls, runs on ---------- */
@@ -1042,23 +1146,6 @@ function howlGlyph(tailDown, stretch) {
 }
 const HOWL = [0, 1].map(t => [0, 1].map(s => howlGlyph(t, s)));     // HOWL[tail][stretch]
 
-const FLOWERS = [parse(`
-.#.#.
-#####
-##.##
-#####
-.#.#.
-..#..
-.##..
-..#..`), parse(`
-#.#.#
-#####
-#####
-.###.
-..#..
-..##.
-..#..
-..#..`)];
 const FLOWER_X = [10, 33, 58, 80, 137, 158, 183, 205];
 
 function halo(g, x, y, flip) {
@@ -1158,31 +1245,44 @@ addEventListener('blur', () => { fingers.clear(); syncTouch(); });
 
 /* ---------- butterflies: now and then one or two drift across the map; purely decorative ---------- */
 const FLY = [parse(`
-.#.......#.
-..#.....#..
-###..#..###
-####.#.####
-.#########.
-.####.####.
-###..#..###
-##.......##`), parse(`
-..#.....#..
-...#...#...
-...##.##...
-...#####...
-....###....
-...#####...
-...##.##...
-...#...#...`)];
+....#.....#....
+.....#...#.....
+.####..#..####.
+######.#.######
+######.#.######
+.#####.#.#####.
+...###.#.###...
+..####.#.####..
+..####...####..
+...##.....##...`), parse(`
+....#.....#....
+.....#...#.....
+.....##.##.....
+....###.###....
+....###.###....
+.....##.##.....
+......#.#......
+.....##.##.....
+.....##.##.....
+...............`)];                                  // seen from above: antennae, big upper wings, small lower wings
 let flies = [], nextFlight = 3;
+function laneFree(top, bottom) {                     // a strip across the whole scene with no words in it
+  return clear.every(r => bottom < r.y - 2 || top > r.y + r.h + 2);
+}
 function drawFlies(t, dt) {
   if (STILL) return;
   if (!flies.length && t > nextFlight) {
-    const dir = Math.random() < 0.5 ? 1 : -1, y = 20 + Math.random() * (H - 60);
-    const n = Math.random() < 0.5 ? 1 : 2;
-    for (let i = 0; i < n; i++)
-      flies.push({ x: dir > 0 ? -14 - i * 22 : W + 3 + i * 22, y: y + i * 12, dir,
-                   v: 20 + Math.random() * 8, ph: Math.random() * 6, amp: 5 + Math.random() * 5 });
+    const dir = Math.random() < 0.5 ? 1 : -1, n = Math.random() < 0.5 ? 1 : 2;
+    const amp = 4 + Math.random() * 4, reach = amp + 2;
+    let y = null;
+    for (let i = 0; i < 40 && y === null; i++) {     // pick a height where neither butterfly ever crosses a word
+      const c = 10 + Math.random() * (H - 30);
+      if (laneFree(c - reach, c + (n - 1) * 12 + FLY[0].h + reach) && c + (n - 1) * 12 + FLY[0].h + reach < H - 6) y = c;
+    }
+    if (y === null) nextFlight = t + 4;
+    else for (let i = 0; i < n; i++)
+      flies.push({ x: dir > 0 ? -16 - i * 24 : W + 3 + i * 24, y: y + i * 12, dir,
+                   v: 20 + Math.random() * 8, ph: Math.random() * 6, amp });
   }
   for (const f of flies) {
     f.x += f.dir * f.v * dt;
@@ -1194,6 +1294,21 @@ function drawFlies(t, dt) {
   if (before && !flies.length) nextFlight = t + 7 + Math.random() * 12;      // 7-19 s until the next visit
 }
 
+/* size everything to the window's height as well as its width, so the page never needs to scroll */
+const COARSE = matchMedia('(pointer: coarse)').matches;
+function layout() {
+  const css = el => getComputedStyle(el), px = v => parseFloat(v) || 0;
+  const head = document.querySelector('header'), main = document.querySelector('main');
+  const sw = document.getElementById('strip-wrap'), kw = document.getElementById('keys-wrap');
+  const fixed = head.offsetHeight + px(css(sw).paddingTop) + px(css(main).paddingTop) + px(css(main).paddingBottom)
+              + px(css(kw).marginTop) + 4;
+  const keysFixed = COARSE ? kv.offsetWidth * KH / KW : 0;                 // on touch screens the pad has its own size
+  const perW = SH / SW + IH / IW + (COARSE ? 0 : KH / KW * 46 / 220);       // strip + map + key picture, per px of map width
+  const w = Math.max(160, Math.min(1000, innerWidth * 0.94, (innerHeight - fixed - keysFixed) / perW));
+  document.documentElement.style.setProperty('--mapw', Math.floor(w) + 'px');
+}
+addEventListener('resize', layout); addEventListener('load', layout); layout();
+
 /* same rounded look as the title: blur the hard pixels, then snap back to black/white */
 function fit() {
   cv.style.filter = `blur(${(cv.clientWidth / W * 0.3).toFixed(2)}px) contrast(30)`;
@@ -1203,7 +1318,7 @@ function fit() {
 const ro = new ResizeObserver(fit); ro.observe(cv); ro.observe(sv); ro.observe(kv); fit();
 
 const start = location.hash.slice(1);                          // e.g. #mercado opens inside
-if (SCENES[start] && start !== 'world') { enter(start); p.dir = 'up'; p.w = NW; p.x = W / 2 - NW / 2; p.y = H - 6 - CH - 6; }
+if (SCENES[start] && start !== 'world') { enter(start); p.x = W / 2 - CW / 2; p.y = H - 6 - CH - 6; }
 
 /* take keyboard focus straight away, so the arrows work without clicking the map first */
 function grab() { if (pwOpen || pkOpen || bkOpen) return; if (!document.hasFocus() || document.activeElement !== cv) { try { window.focus(); cv.focus({ preventScroll: true }); } catch (_) {} } }
