@@ -16,7 +16,7 @@
   main { padding: clamp(4px, 1.5vh, 16px) 0 clamp(6px, 2vh, 24px); text-align: center; }
   #stage { display: inline-block; transition: opacity .2s linear; line-height: 0; }
   #stage.out { opacity: 0; }
-  #stage { position: relative; }
+  #stage { position: relative; vertical-align: top; }
 
   /* password box that opens when the coyote steps on the spiral */
   #pw, #pk, #bk { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; line-height: normal; }
@@ -65,6 +65,13 @@
   #strip-wrap { text-align: center; line-height: 0; padding-top: clamp(4px, 2vh, 20px); }
   #keys-wrap { line-height: 0; margin-top: clamp(6px, 2vh, 20px); }
   #keys { width: calc(var(--mapw) * 46 / 220); height: auto; background: #fff; }
+  /* phone held upright: the map is two buildings across, no running strip above it, and a smaller arrow pad */
+  html.tall #strip-wrap { display: none; }
+  html.tall #keys { width: min(220px, 58vw); }
+  html.tall header { padding-top: clamp(10px, 3vh, 28px); }
+  @media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {   /* phone on its side: the pad can't take half the screen */
+    html #keys { width: min(160px, 26vw); }
+  }
   @media (pointer: coarse) {            /* phones and tablets: the arrow pad is big and pressable */
     #keys { width: min(300px, 74vw); touch-action: none; user-select: none;
             -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
@@ -117,7 +124,7 @@
 <script>
 /* ---------- grid + drawing helpers (1 cell = 1 "pixel" of the art) ---------- */
 const IW = 220, IH = 170, C = 4;               // inside a building: size in cells, canvas px per cell
-const WW = 320, WH = 248;                        // the map outside is roomier, drawn a bit smaller
+let WW = 320, WH = 248;                          // the map outside is roomier, drawn a bit smaller (a phone held upright gets a taller, narrower map: setWorld)
 let W = WW, H = WH;                              // size of the scene on screen now
 const cv = document.getElementById('world'), wctx = cv.getContext('2d');
 let ctx = wctx;                                  // helpers draw on whichever canvas is current
@@ -730,13 +737,13 @@ function text(s, cx, y, k = 1, gap = 2, col = '#000') {   // centred on cx
 /* ---------- world layout (from the sketch) ---------- */
 const BW = 62, BH = 42, DX = 16, DW = 30;          // building box + door gap in its bottom wall
 const PLACES = [                                     // names hang above the buildings like signs, so the paths can leave the doors
-  { id: 'fuente',     name: ['FUENTE'],                      x: 24,  y: 24 },
-  { id: 'mercado',    name: ['MERCADO'],                     x: 129, y: 24 },
-  { id: 'viveros',    name: ['VIVEROS'],                     x: 234, y: 24 },
-  { id: 'biblioteca', name: ['BIBLIOTECA', 'ALFONSO REYES'], x: 24,  y: 136 },
-  { id: 'musica',     name: ['FACULTAD DE', 'MÚSICA'],       x: 129, y: 136 },
-  { id: 'cineteca',   name: ['CINETECA', 'NACIONAL'],        x: 234, y: 136 },
-];
+  { id: 'fuente',     name: ['FUENTE'] },
+  { id: 'mercado',    name: ['MERCADO'] },
+  { id: 'viveros',    name: ['VIVEROS'] },
+  { id: 'biblioteca', name: ['BIBLIOTECA', 'ALFONSO REYES'] },
+  { id: 'musica',     name: ['FACULTAD DE', 'MÚSICA'] },
+  { id: 'cineteca',   name: ['CINETECA', 'NACIONAL'] },
+];                                                   // x, y come from GRID in setWorld()
 const place = id => PLACES.find(b => b.id === id);
 const EXIT = { x: IW / 2 - 15, w: 30 };             // door gap in an interior's bottom wall
 
@@ -756,9 +763,7 @@ function box(b) {
 }
 
 /* the streets: a road under each row of buildings, a short path from every door, and two lanes joining the roads */
-const ROADS = [{ x: 8, y: 80, w: 304, h: 12 }, { x: 8, y: 192, w: 304, h: 12 },
-               { x: 102, y: 92, w: 11, h: 100 }, { x: 207, y: 92, w: 11, h: 100 }]
-  .concat(PLACES.map(b => ({ x: b.x + DX + 3, y: b.y + BH, w: DW - 6, h: 14 })));
+const ROADS = [];                                     // filled by setWorld()
 function edges(r, gap) {                              // dashed edges of a path, left open where another path joins
   const dash = (x0, y0, len, horiz) => {
     for (let i = 0; i < len; i++) {
@@ -770,18 +775,50 @@ function edges(r, gap) {                              // dashed edges of a path,
   dash(r.x, r.y - 1, r.w, true); dash(r.x, r.y + r.h, r.w, true);
   dash(r.x - 1, r.y, r.h, false); dash(r.x + r.w, r.y, r.h, false);
 }
-const DECOR = [                                       // [sprite, x, y, solid]
-  [TREE, 18, 212, 1], [CACTUS, 56, 214, 1], [BENCH, 150, 215, 1], [CACTUS, 246, 214, 1], [TREE, 292, 212, 1],
-  [FLOWERS[0], 84, 216], [FLOWERS[1], 128, 214], [FLOWERS[0], 186, 216], [FLOWERS[1], 226, 214],
-];
-const FENCE_Y = 228;
+const DECOR = [];                                     // [sprite, x, y, solid], filled by setWorld()
+let FENCE_Y = 228;
+
+/* two arrangements of the same map: three buildings across on a computer, two across on a phone held upright,
+   where three across left the names crammed edge to edge */
+const GRID = {
+  wide: { w: 320, h: 248, xs: [24, 129, 234], ys: [24, 136],
+          decor: [[TREE, 18, 8, 1], [CACTUS, 56, 10, 1], [BENCH, 150, 11, 1], [CACTUS, 246, 10, 1], [TREE, 292, 8, 1],
+                  [FLOWERS[0], 84, 12], [FLOWERS[1], 128, 10], [FLOWERS[0], 186, 12], [FLOWERS[1], 226, 10]] },
+  tall: { w: 216, h: 344, xs: [22, 132], ys: [24, 128, 232],
+          decor: [[TREE, 14, 8, 1], [CACTUS, 54, 10, 1], [BENCH, 100, 11, 1], [CACTUS, 152, 10, 1], [TREE, 188, 8, 1],
+                  [FLOWERS[0], 80, 12], [FLOWERS[1], 132, 10]] },
+};
+const TALL = matchMedia('(max-width: 600px) and (orientation: portrait)');
+let shape = '';
+function setWorld() {                                 // lay the map out for the screen it is on
+  shape = TALL.matches ? 'tall' : 'wide';
+  const g = GRID[shape], cols = g.xs.length;
+  WW = g.w; WH = g.h;
+  PLACES.forEach((b, i) => { b.x = g.xs[i % cols]; b.y = g.ys[Math.floor(i / cols)]; });
+  const roads = g.ys.map(y => ({ x: 8, y: y + BH + 14, w: WW - 16, h: 12 }));       // a road under each row of buildings
+  const lanes = [];                                                                  // lanes between the columns join the roads
+  for (let i = 0; i + 1 < roads.length; i++)
+    for (let c = 0; c + 1 < cols; c++)
+      lanes.push({ x: Math.round((g.xs[c] + BW + g.xs[c + 1]) / 2 - 5.5), y: roads[i].y + 12, w: 11, h: roads[i + 1].y - roads[i].y - 12 });
+  ROADS.length = 0;
+  ROADS.push(...roads, ...lanes, ...PLACES.map(b => ({ x: b.x + DX + 3, y: b.y + BH, w: DW - 6, h: 14 })));
+  const bottom = roads[roads.length - 1].y + 12;                                     // decor in a row by the bottom fence
+  DECOR.length = 0;
+  g.decor.forEach(([sp, x, dy, solid]) => DECOR.push([sp, x, bottom + dy, solid]));
+  FENCE_Y = bottom + 24;
+}
+function worldSolids() {
+  return PLACES.map(b => ({ x: b.x, y: b.y, w: BW, h: BH }))
+    .concat(DECOR.filter(d => d[3]).map(([g, x, y]) => ({ x, y, w: g.w, h: g.h })))
+    .concat([{ x: 6, y: FENCE_Y, w: WW - 12, h: 9 }]);
+}
+setWorld();
+[W, H] = [WW, WH]; cv.width = W * C; cv.height = H * C;
 
 const SCENES = {
   world: {
     top: 6,
-    solids: PLACES.map(b => ({ x: b.x, y: b.y, w: BW, h: BH }))
-      .concat(DECOR.filter(d => d[3]).map(([g, x, y]) => ({ x, y, w: g.w, h: g.h })))
-      .concat([{ x: 6, y: FENCE_Y, w: WW - 12, h: 9 }]),
+    solids: worldSolids(),
     draw(t) {
       frame(false);
       for (let x = 7; x + 4 <= WW - 6; x += 4) put(PICKET, x, FENCE_Y);
@@ -1355,7 +1392,19 @@ function drawFlies(t, dt) {
 
 /* size everything to the window's height as well as its width, so the page never needs to scroll */
 const COARSE = matchMedia('(pointer: coarse)').matches;
+let viewRoom = 1e9;                                   // height left for the map on a phone held upright
 function layout() {
+  document.documentElement.classList.toggle('tall', shape === 'tall');
+  if (shape === 'tall') {                             // the map fills the width; what doesn't fit in height scrolls with her (follow)
+    const css = el => getComputedStyle(el), px = v => parseFloat(v) || 0;
+    const head = document.querySelector('header'), main = document.querySelector('main'), kw = document.getElementById('keys-wrap');
+    const w = Math.floor(Math.min(560, innerWidth * 0.94));
+    document.documentElement.style.setProperty('--mapw', w + 'px');
+    viewRoom = Math.max(160, innerHeight - head.offsetHeight - px(css(main).paddingTop) - px(css(main).paddingBottom)
+                             - px(css(kw).marginTop) - kv.offsetWidth * KH / KW - 4);
+    return;
+  }
+  viewRoom = 1e9;
   const css = el => getComputedStyle(el), px = v => parseFloat(v) || 0;
   const head = document.querySelector('header'), main = document.querySelector('main');
   const sw = document.getElementById('strip-wrap'), kw = document.getElementById('keys-wrap');
@@ -1368,9 +1417,32 @@ function layout() {
 }
 addEventListener('resize', layout); addEventListener('load', layout); layout();
 
+/* turning the phone switches between the two arrangements of the map; she starts again on the top road */
+TALL.addEventListener('change', () => {
+  setWorld(); SCENES.world.solids = worldSolids();
+  if (scene === 'world') { enter('world'); p.dir = 'side'; p.w = CW; p.x = WW / 2 - CW / 2; p.y = 79; target = null; }
+  layout();
+});
+
+/* on a phone the tall map can be taller than the room left for it: the stage then shows a window onto it that follows her */
+let camY = -1, viewH = 0;
+function follow() {
+  const cell = cv.clientWidth / W, mapH = H * cell;
+  const room = shape === 'tall' ? Math.min(mapH, viewRoom) : mapH;
+  if (Math.abs(room - viewH) > 0.5) { viewH = room; stage.style.height = room < mapH - 0.5 ? Math.floor(room) + 'px' : ''; }
+  const want = Math.max(0, Math.min(mapH - viewH, (p.y + CH / 2) * cell - viewH / 2));
+  camY = camY < 0 || busy ? want : camY + (want - camY) * 0.12;
+  if (Math.abs(camY - want) < 0.3) camY = want;
+  const y = Math.round(camY), cut = mapH - viewH > 0.5;   // clip the canvas itself, so pop-ups over the map are never cut off
+  cv.style.transform = y ? `translateY(${-y}px)` : '';
+  cv.style.clipPath = cut ? `inset(${y}px 0 ${Math.max(0, Math.floor(mapH - viewH - y))}px 0)` : '';
+}
+
 /* same rounded look as the title: blur the hard pixels, then snap back to black/white */
 function fit() {
-  cv.style.filter = `blur(${(cv.clientWidth / W * 0.3).toFixed(2)}px) contrast(30)`;
+  /* phones draw CSS filters at low resolution, which smeared small map letters into blobs: there the map stays plain pixels */
+  const cell = cv.clientWidth / W;
+  cv.style.filter = COARSE && cell < 3 ? '' : `blur(${(cell * 0.3).toFixed(2)}px) contrast(30)`;
   sv.style.filter = `blur(${(sv.clientWidth / SW * 0.3).toFixed(2)}px) contrast(30)`;
   kv.style.filter = `blur(${(kv.clientWidth / KW * 0.3).toFixed(2)}px) contrast(30)`;
 }
@@ -1396,6 +1468,7 @@ function loop(now) {
   drawFlies(now / 1000, dt);
   drawStrip(now / 1000);
   drawKeys(now / 1000);
+  follow();
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
