@@ -85,7 +85,7 @@
 <div id="strip-wrap" aria-hidden="true"><canvas id="strip"></canvas></div>
 <main>
   <div id="stage"><canvas id="world" tabindex="0" autofocus
-       aria-label="Mapa: camina con el coyote hacia Fuente, Mercado, Viveros, la Biblioteca Alfonso Reyes, la Facultad de Música o la Cineteca Nacional y entra por la puerta. En la Facultad, acércate al piano para tocarlo. En la Biblioteca, acércate al estante Passengers, Pets and Parasites para abrir su libro."></canvas>
+       aria-label="Mapa: camina con el coyote hacia Fuente, Mercado, Viveros, la Biblioteca Alfonso Reyes, la Facultad de Música o la Cineteca Nacional y entra por la puerta. En la Facultad, acércate al piano para tocarlo. En la Biblioteca, acércate al estante Passengers, Pets and Parasites para abrir su libro. En Viveros, cuatro puertas llevan al Jardín del veneno, al Jardín de las delicias, al Banco de semillas de Vavílov y al Aptekarsky Ogorod."></canvas>
     <div id="pw" hidden role="dialog" aria-modal="true" aria-label="Contraseña">
       <div class="pw-inner">
         <form class="pw-box" id="pw-form" autocomplete="off">
@@ -321,6 +321,9 @@ const TILDE = parse(`
 const ACCENT = parse(`
 ...##.
 ..##..`);
+const ACCENT_I = parse(`
+.##
+##.`);
 /* a pixel spiral on the floor of the music room, turning slowly; cached per rotation step */
 const SPIRAL_STEPS = 24, spiralCache = new Map();
 function spiralCells(step) {
@@ -386,6 +389,115 @@ const NOPAL = parse(`
 ...#############...
 ...#############...
 ....###########....`);
+/* the viveros: a hedge with four garden gates, two at the back and one in each side */
+const GWALL = 52, GTOP = 34;                         // the back hedge, and the top of its two gate openings
+const GATES = [                                      // back gates: x, w of the opening; side gates: y, h of the opening
+  { id: 'veneno',     side: 'u', x: 56,  w: 28, name: ['JARDÍN DEL', 'VENENO'] },
+  { id: 'delicias',   side: 'u', x: 136, w: 28, name: ['JARDÍN DE', 'LAS DELICIAS'] },
+  { id: 'vavilov',    side: 'l', y: 96,  h: 24, name: ['BANCO DE', 'SEMILLAS DE', 'VAVÍLOV'] },
+  { id: 'aptekarsky', side: 'r', y: 96,  h: 24, name: ['APTEKARSKY', 'OGOROD'] },
+];
+const gate = id => GATES.find(g => g.id === id);
+const HEDGE = 15;                                    // how thick the side hedges are
+const FOXGLOVE = parse(`
+.....#......
+....###.....
+.....#......
+...###......
+..#####.....
+...#.#......
+.....#.###..
+.....######.
+.....#.#.#..
+..####......
+.#####......
+..#.##......
+.....#.####.
+.....#######
+.....#.#..#.
+...###......
+..######....
+..#..##.....
+.....#......
+..##.#.##...
+.#########..`);
+const TOADSTOOL = parse(`
+....######....
+..##########..
+.###..####.##.
+.###..####.###
+#########...##
+##..#####...##
+##..##########
+.############.
+.....####.....
+.....####.....
+.....####.....
+....######....`);
+const STRAWBERRY = parse(`
+...##.##.##...
+....######....
+..##########..
+.###.####.###.
+##############
+###.####.#####
+##############
+.####.###.###.
+.############.
+..###.####.#..
+...########...
+....######....
+.....####.....
+......##......`);
+const TULIP = parse(`
+.#.#.#.
+.#####.
+.#####.
+..###..
+...#...
+##.#.##
+.###.#.
+...#...`);
+const SEEDS = parse(`
+###########################
+#.....#.....#.....#.....###
+#.###.#.###.#.###.#.###.###
+#.....#.....#.....#.....###
+###########################
+#.....#.....#.....#.....###
+#.###.#.###.#.###.#.###.###
+#.....#.....#.....#.....###
+###########################
+#.....#.....#.....#.....###
+#.###.#.###.#.###.#.###.###
+#.....#.....#.....#.....###
+###########################
+#.....#.....#.....#.....###
+#.###.#.###.#.###.#.###.###
+#.....#.....#.....#.....###
+###########################
+.##.....................##.
+.##.....................##.`);
+const JAR = parse(`
+.#####.
+..###..
+.#####.
+#.....#
+#.#.#.#
+#..#..#
+#.#.#.#
+#.....#
+.#####.`);
+const BED = parse(`
+##################
+#................#
+#.#..#..#..#..#..#
+#.##.##.##.##.##.#
+#................#
+#..#..#..#..#..#.#
+#.##.##.##.##.##.#
+#................#
+##################`);
 /* the library: one book in the middle and three halls going up; the middle one is Passengers, Pets and Parasites */
 const WALL_Y = 44;                                   // the library's back wall, with three doors in it
 const DOORS = [{ x: 28, w: 26 }, { x: 95, w: 30 }, { x: 166, w: 26 }], MID = DOORS[1];   // side doors closed; the middle one open
@@ -615,6 +727,24 @@ F: `
 ##....
 ##....
 ##....`,
+J: `
+....##
+....##
+....##
+....##
+....##
+##..##
+######
+.####.`,
+K: `
+##..##
+##.##.
+####..
+###...
+####..
+##.##.
+##..##
+##..##`,
 I: `
 ##
 ##
@@ -716,7 +846,7 @@ Y: `
 ..##..`,
 }).forEach(([k, v]) => FONT[k] = parse(v));
 
-const MARKS = { 'Ú': ['U', () => ACCENT], 'Ñ': ['N', () => TILDE] };   // letter + mark drawn on top
+const MARKS = { 'Ú': ['U', () => ACCENT], 'Í': ['I', () => ACCENT_I], 'Ñ': ['N', () => TILDE] };   // letter + mark drawn on top
 const glyph = ch => FONT[MARKS[ch] ? MARKS[ch][0] : ch];
 function textW(s, k = 1, gap = 2) {
   let w = 0; for (const ch of s) w += ((glyph(ch) ? glyph(ch).w : 3) + gap) * k; return w - gap * k;
@@ -851,13 +981,81 @@ const SCENES = {
     },
   },
   viveros: {
-    top: 25,
-    solids: [20, 62, 104, 146, 188].map(x => ({ x: x - 8, y: 40, w: 28, h: 26 }))
-      .concat([{ x: 20, y: 88, w: 28, h: 26 }, { x: 172, y: 88, w: 28, h: 26 }]),
+    top: GWALL,
+    solids: [{ x: 0, y: 0, w: GATES[0].x, h: GWALL + 2 },                                       // the back hedge, open at two gates
+             { x: GATES[0].x + GATES[0].w, y: 0, w: GATES[1].x - GATES[0].x - GATES[0].w, h: GWALL + 2 },
+             { x: GATES[1].x + GATES[1].w, y: 0, w: IW - GATES[1].x - GATES[1].w, h: GWALL + 2 },
+             { x: 0, y: 0, w: HEDGE, h: IH }, { x: IW - HEDGE, y: 0, w: HEDGE, h: IH },         // the side hedges; side gates are walked into
+             { x: 96, y: 98, w: 28, h: 26 }],                                                 // one pine in the middle
     draw() {
-      frame(true); sign('VIVEROS');
-      [12, 54, 96, 138, 180].forEach(x => put(PINE, x, 40, 2));
-      put(PINE, 20, 88, 2); put(PINE, 172, 88, 2);
+      frame(true);
+      rect(0, 0, W, GWALL, '#fff');
+      const leaves = (x0, y0, w, h) => {                                             // a hedge: dark, with a few leaves showing
+        rect(x0, y0, w, h);
+        for (let y = y0 + 2; y < y0 + h - 1; y += 4) for (let x = x0 + 1 + (y / 4 % 2) * 2; x < x0 + w - 1; x += 4) rect(x, y, 1, 1, '#fff');
+      };
+      const back = GATES.filter(g => g.side === 'u'), sides = GATES.filter(g => g.side !== 'u');
+      let x0 = 3;                                                                     // the back hedge, between the gates
+      back.forEach(g => { leaves(x0, GTOP + 4, g.x - 2 - x0, GWALL - GTOP - 2); x0 = g.x + g.w + 2; });
+      leaves(x0, GTOP + 4, W - 3 - x0, GWALL - GTOP - 2);
+      sides.forEach(g => {                                                            // the side hedges, open at a gate
+        const x = g.side === 'l' ? 3 : W - 3 - HEDGE + 3;
+        leaves(x, GWALL + 2, HEDGE - 3, g.y - GWALL - 2); leaves(x, g.y + g.h, HEDGE - 3, H - 5 - g.y - g.h);
+        const px = g.side === 'l' ? x : x;                                            // stone posts either side of the opening
+        rect(px - 1, g.y - 3, HEDGE - 1, 3); rect(px - 1, g.y + g.h, HEDGE - 1, 3);
+        rect(x, g.y, HEDGE - 3, g.h, '#000');                                         // the way through
+        put(ARROW.l, x + (HEDGE - 3) / 2 - 3, g.y + g.h / 2 - 3, 1, '#fff', g.side === 'r');
+        const lx = g.side === 'l' ? HEDGE + 3 : W - HEDGE - 3;                        // its name, beside it on the lawn
+        g.name.forEach((ln, i) => { const w = textW(ln, 1, 1);
+          text(ln, g.side === 'l' ? lx + w / 2 : lx - w / 2, g.y - 40 + i * 12 + (3 - g.name.length) * 12, 1, 1); });
+      });
+      back.forEach(g => {                                                             // an arch of leaves over each back gate
+        const cx = g.x + g.w / 2, r = g.w / 2 + 3;
+        for (let a = 0; a <= Math.PI; a += 0.06) {
+          const ax = Math.round(cx + Math.cos(a) * r - 1), ay = Math.round(GTOP - Math.sin(a) * 7);
+          rect(ax, ay, 3, 3); if (Math.round(a * 50) % 3 === 0) rect(ax + 1, ay + 1, 1, 1, '#fff');
+        }
+        rect(g.x - 3, GTOP, 3, GWALL - GTOP + 2); rect(g.x + g.w, GTOP, 3, GWALL - GTOP + 2);   // its posts
+        rect(g.x, GTOP + 2, g.w, GWALL - GTOP - 2);                                   // open onto a dark path
+        put(ARROW.u, cx - 3, GTOP + 6, 1, '#fff');
+        g.name.forEach((ln, i) => text(ln, cx, 5 + i * 10, 1, 1));
+      });
+      put(PINE, 96, 98, 2);
+    },
+  },
+  veneno: {
+    top: 25,
+    solids: [{ x: 34, y: 50, w: 24, h: 42 }, { x: 162, y: 64, w: 24, h: 42 }, { x: 89, y: 78, w: 42, h: 36 }],
+    draw() {
+      frame(true); sign('JARDÍN DEL VENENO');
+      put(FOXGLOVE, 34, 50, 2); put(FOXGLOVE, 162, 64, 2, '#000', true);              // foxgloves, tall and pretty
+      put(TOADSTOOL, 89, 78, 3);                                                      // and a spotted toadstool between them
+    },
+  },
+  delicias: {
+    top: 25,
+    solids: [{ x: 89, y: 46, w: 42, h: 42 }, { x: 36, y: 96, w: 14, h: 16 }, { x: 170, y: 96, w: 14, h: 16 }],
+    draw() {
+      frame(true); sign('JARDÍN DE LAS DELICIAS');
+      put(STRAWBERRY, 89, 46, 3);                                                     // one giant strawberry
+      put(TULIP, 36, 96, 2); put(TULIP, 170, 96, 2);
+    },
+  },
+  vavilov: {
+    top: 25,
+    solids: [{ x: 56, y: 36, w: 108, h: 38 }, { x: 40, y: 100, w: 14, h: 18 }, { x: 166, y: 100, w: 14, h: 18 }],
+    draw() {
+      frame(true); sign('BANCO DE SEMILLAS DE VAVÍLOV');
+      put(SEEDS, 56, 36, 4);                                                          // a cabinet of seed drawers, kept shut
+      put(JAR, 40, 100, 2); put(JAR, 166, 100, 2);
+    },
+  },
+  aptekarsky: {
+    top: 25,
+    solids: [[30, 44], [130, 44], [30, 92], [130, 92]].map(([x, y]) => ({ x, y, w: 54, h: 27 })),
+    draw() {
+      frame(true); sign('APTEKARSKY OGOROD');
+      [[30, 44], [130, 44], [30, 92], [130, 92]].forEach(([x, y]) => put(BED, x, y, 3));   // beds of medicinal herbs in rows
     },
   },
   musica: {
@@ -1176,6 +1374,9 @@ function step(dt) {
   } else if (scene !== 'world' && dy > 0.2) {                // walk down and out
     if (cx > EXIT.x + 2 && cx < EXIT.x + EXIT.w - 2 && p.y + CH >= H - 6 - 1.5) {
       if (scene === 'ppp') return go('biblioteca', MID.x + MID.w / 2, WALL_Y + 4, 'down');   // back out through the middle door
+      const g = gate(scene);                                                    // out of a garden, back through its gate
+      if (g) return g.side === 'u' ? go('viveros', g.x + g.w / 2, GWALL + 4, 'down')
+                                   : go('viveros', g.side === 'l' ? HEDGE + 8 : IW - HEDGE - 8, g.y + g.h / 2 - CH / 2, 'down');
       const b = place(scene);
       return go('world', b.x + DX + DW / 2, b.y + BH + 3, 'down');
     }
@@ -1184,6 +1385,13 @@ function step(dt) {
     const pcx = p.x + p.w / 2;
     if (hitY && dy < -0.2 && pkArmed && pcx > 82 && pcx < 138 && p.y < 74) return openPk();
     if (p.y > 78) pkArmed = true;
+  }
+  if (scene === 'viveros') for (const g of GATES) {                            // into a garden through its gate
+    const cy = p.y + CH / 2;
+    if (g.side === 'u' && dy < -0.2 && p.y < GWALL + 1.5 && cx > g.x + 2 && cx < g.x + g.w - 2 ||
+        g.side === 'l' && dx < -0.2 && p.x < HEDGE + 1.5 && cy > g.y + 2 && cy < g.y + g.h - 2 ||
+        g.side === 'r' && dx > 0.2 && p.x + p.w > IW - HEDGE - 1.5 && cy > g.y + 2 && cy < g.y + g.h - 2)
+      return go(g.id, IW / 2, IH - 6 - CH - 6, 'up');
   }
   if (scene === 'biblioteca' && dy < -0.2 && p.y < WALL_Y && cx > MID.x + 2 && cx < MID.x + MID.w - 2)   // through the middle door
     return go('ppp', IW / 2, IH - 6 - CH - 6, 'up');
