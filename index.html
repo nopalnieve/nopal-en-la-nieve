@@ -19,11 +19,14 @@
   #stage { position: relative; vertical-align: top; }
 
   /* password box that opens when the coyote steps on the spiral */
-  #pw, #pk, #bk { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; line-height: normal; }
-  #pw[hidden], #pk[hidden], #bk[hidden] { display: none; }
+  #pw, #pk, #bk, #mq { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; line-height: normal; }
+  #pw[hidden], #pk[hidden], #bk[hidden], #mq[hidden] { display: none; }
   #pk-keys { width: min(520px, 84vw); height: auto; touch-action: none; user-select: none; -webkit-user-select: none;
              -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; cursor: pointer; display: block; }
   .pk-box { padding: 16px; }
+  /* the screen of an arcade machine */
+  .mq-box { padding: calc(var(--mapw) * .015); }
+  #mq-screen { width: calc(var(--mapw) * .82); height: auto; display: block; background: #000; }
   .pw-box { background: #fff; border: 4px solid #000; box-shadow: 8px 8px 0 #000;
             padding: 18px 20px 20px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
   #pw-label { width: min(246px, 60vw); height: auto; }
@@ -31,10 +34,10 @@
   #pw-input { font: 20px/1 'Silkscreen', ui-monospace, Menlo, Consolas, monospace; letter-spacing: .12em;
               width: min(10.5em, 52vw); padding: 10px 12px; border: 3px solid #000; border-right: 0; border-radius: 0;
               background: #fff; color: #000; outline: none; -webkit-appearance: none; appearance: none; }
-  #pw button, #pk button, #bk button { font: 22px/1 ui-monospace, Menlo, Consolas, monospace; font-weight: 700; border: 3px solid #000;
+  #pw button, #pk button, #bk button, #mq button { font: 22px/1 ui-monospace, Menlo, Consolas, monospace; font-weight: 700; border: 3px solid #000;
                    border-radius: 0; cursor: pointer; padding: 0; width: 46px; }
   #pw-go { background: #000; color: #fff; font-size: 28px; }
-  #pw-close, #pk-close, #bk-close { position: absolute; top: -4px; right: -4px; transform: translate(50%, -50%); width: 34px; height: 34px;
+  #pw-close, #pk-close, #bk-close, #mq-close { position: absolute; top: -4px; right: -4px; transform: translate(50%, -50%); width: 34px; height: 34px;
               background: #fff; color: #000; font-size: 22px; }
   .pw-inner { position: relative; }
   .pw-box.no { animation: no .32s steps(2) 1; }
@@ -62,6 +65,7 @@
     width: var(--mapw); height: auto;
     background: #fff; outline: none;
   }
+  #world.outside { width: var(--worldw, var(--mapw)); }     /* the map is wider than the rooms, and just as tall */
   #strip-wrap { text-align: center; line-height: 0; padding-top: clamp(4px, 2vh, 20px); }
   #keys-wrap { line-height: 0; margin-top: clamp(6px, 2vh, 20px); }
   #keys { width: calc(var(--mapw) * 46 / 220); height: auto; background: #fff; }
@@ -84,8 +88,8 @@
 </header>
 <div id="strip-wrap" aria-hidden="true"><canvas id="strip"></canvas></div>
 <main>
-  <div id="stage"><canvas id="world" tabindex="0" autofocus
-       aria-label="Mapa: camina con el coyote hacia Fuente, Mercado, Viveros, la Biblioteca Alfonso Reyes, la Facultad de Música o la Cineteca Nacional y entra por la puerta. En la Facultad, acércate al piano para tocarlo. En la Biblioteca, acércate al estante Passengers, Pets and Parasites para abrir su libro. En Viveros, cuatro puertas llevan al Jardín del veneno, al Jardín de las delicias, al Banco de semillas de Vavílov y al Aptekarsky Ogorod."></canvas>
+  <div id="stage"><canvas id="world" class="outside" tabindex="0" autofocus
+       aria-label="Mapa: camina con el coyote hacia Fuente, Mercado, Viveros, las Maquinitas, la Biblioteca Alfonso Reyes, la Facultad de Música o la Cineteca Nacional y entra por la puerta. En la Facultad, acércate al piano para tocarlo. En la Biblioteca, acércate al estante Passengers, Pets and Parasites para abrir su libro. En Viveros, cuatro puertas llevan al Jardín del veneno, al Jardín de las delicias, al Banco de semillas de Vavílov y al Aptekarsky Ogorod. En las Maquinitas, acércate a una máquina para jugar con las flechas: Víbora, Salta o Picado."></canvas>
     <div id="pw" hidden role="dialog" aria-modal="true" aria-label="Contraseña">
       <div class="pw-inner">
         <form class="pw-box" id="pw-form" autocomplete="off">
@@ -114,6 +118,12 @@
           <div class="bk-page bk-right"><ol id="bk-list"></ol></div>
         </div>
         <button id="bk-close" type="button" aria-label="Cerrar">&times;</button>
+      </div>
+    </div>
+    <div id="mq" hidden role="dialog" aria-modal="true" aria-label="Maquinitas">
+      <div class="pw-inner">
+        <div class="pw-box mq-box"><canvas id="mq-screen" role="img"></canvas></div>
+        <button id="mq-close" type="button" aria-label="Cerrar">&times;</button>
       </div>
     </div>
   </div>
@@ -560,6 +570,41 @@ const SPARK = parse(`
 .#.#.
 ..#..`);
 
+/* the maquinitas: an arcade machine (its little screen is drawn on top) and the prickly pear the snake eats */
+const CABINET = parse(`
+.################.
+.################.
+.################.
+##################
+#................#
+#................#
+#................#
+#................#
+#................#
+#................#
+#................#
+#................#
+##################
+##...#.......#..##
+#...###...#.#.#..#
+#....#.....#.#...#
+##################
+.################.
+.################.
+.######....######.
+.######.##.######.
+.######.##.######.
+.######....######.
+.################.
+.################.
+.##............##.`);
+const TUNA = parse(`
+#.#.#
+.###.
+#####
+#####
+.###.`);
+
 /* the map between the buildings: small nopales, a fence, a bench; the market's stalls, fruit and papel picado */
 const FLOWERS = [parse(`
 .#.#.
@@ -790,6 +835,15 @@ O: `
 ##..##
 ######
 .####.`,
+Q: `
+.####.
+######
+##..##
+##..##
+##..##
+##.###
+######
+.###.#`,
 R: `
 #####.
 ######
@@ -844,9 +898,99 @@ Y: `
 ..##..
 ..##..
 ..##..`,
+0: `
+.####.
+######
+##..##
+##..##
+##..##
+##..##
+######
+.####.`,
+1: `
+..##..
+.###..
+####..
+..##..
+..##..
+..##..
+######
+######`,
+2: `
+#####.
+######
+....##
+.#####
+#####.
+##....
+######
+######`,
+3: `
+#####.
+######
+....##
+.####.
+.####.
+....##
+######
+#####.`,
+4: `
+##..##
+##..##
+##..##
+######
+######
+....##
+....##
+....##`,
+5: `
+######
+######
+##....
+#####.
+######
+....##
+######
+#####.`,
+6: `
+.#####
+######
+##....
+#####.
+######
+##..##
+######
+.####.`,
+7: `
+######
+######
+....##
+...##.
+...##.
+..##..
+..##..
+..##..`,
+8: `
+.####.
+######
+##..##
+.####.
+######
+##..##
+######
+.####.`,
+9: `
+.####.
+######
+##..##
+######
+.#####
+....##
+######
+#####.`,
 }).forEach(([k, v]) => FONT[k] = parse(v));
 
-const MARKS = { 'Ú': ['U', () => ACCENT], 'Í': ['I', () => ACCENT_I], 'Ñ': ['N', () => TILDE] };   // letter + mark drawn on top
+const MARKS = { 'Ú': ['U', () => ACCENT], 'Í': ['I', () => ACCENT_I], 'É': ['E', () => ACCENT], 'Ñ': ['N', () => TILDE] };   // letter + mark drawn on top
 const glyph = ch => FONT[MARKS[ch] ? MARKS[ch][0] : ch];
 function textW(s, k = 1, gap = 2) {
   let w = 0; for (const ch of s) w += ((glyph(ch) ? glyph(ch).w : 3) + gap) * k; return w - gap * k;
@@ -870,6 +1014,7 @@ const PLACES = [                                     // names hang above the bui
   { id: 'fuente',     name: ['FUENTE'] },
   { id: 'mercado',    name: ['MERCADO'] },
   { id: 'viveros',    name: ['VIVEROS'] },
+  { id: 'maquinitas', name: ['MAQUINITAS'] },
   { id: 'biblioteca', name: ['BIBLIOTECA', 'ALFONSO REYES'] },
   { id: 'musica',     name: ['FACULTAD DE', 'MÚSICA'] },
   { id: 'cineteca',   name: ['CINETECA', 'NACIONAL'] },
@@ -908,13 +1053,22 @@ function edges(r, gap) {                              // dashed edges of a path,
 const DECOR = [];                                     // [sprite, x, y, solid], filled by setWorld()
 let FENCE_Y = 228;
 
-/* two arrangements of the same map: three buildings across on a computer, two across on a phone held upright,
-   where three across left the names crammed edge to edge */
+/* two arrangements of the same map: four buildings over three on a computer, two across on a phone held upright,
+   where more than two left the names crammed edge to edge. Each row says where its buildings stand; lanes[i] are the
+   centres of the lanes from road i down to the next one, so they pass between the buildings of the row below */
 const GRID = {
-  wide: { w: 320, h: 248, xs: [24, 129, 234], ys: [24, 136],
-          decor: [[TREE, 18, 8, 1], [CACTUS, 56, 10, 1], [BENCH, 150, 11, 1], [CACTUS, 246, 10, 1], [TREE, 292, 8, 1],
-                  [FLOWERS[0], 84, 12], [FLOWERS[1], 128, 10], [FLOWERS[0], 186, 12], [FLOWERS[1], 226, 10]] },
-  tall: { w: 216, h: 344, xs: [22, 132], ys: [24, 128, 232],
+  wide: { w: 425, h: 248,
+          rows: [{ y: 24, at: { fuente: 24, mercado: 129, viveros: 234, maquinitas: 339 } },
+                 { y: 136, at: { biblioteca: 76, musica: 181, cineteca: 286 } }],
+          lanes: [[160, 265]],
+          decor: [[TREE, 18, 8, 1], [CACTUS, 70, 10, 1], [BENCH, 206, 11, 1], [CACTUS, 344, 10, 1], [TREE, 399, 8, 1],
+                  [FLOWERS[0], 110, 12], [FLOWERS[1], 160, 10], [FLOWERS[0], 260, 12], [FLOWERS[1], 310, 10]] },
+  tall: { w: 216, h: 448,
+          rows: [{ y: 24, at: { maquinitas: 77 } },
+                 { y: 128, at: { fuente: 22, mercado: 132 } },
+                 { y: 232, at: { viveros: 22, biblioteca: 132 } },
+                 { y: 336, at: { musica: 22, cineteca: 132 } }],
+          lanes: [[108], [108], [108]],
           decor: [[TREE, 14, 8, 1], [CACTUS, 54, 10, 1], [BENCH, 100, 11, 1], [CACTUS, 152, 10, 1], [TREE, 188, 8, 1],
                   [FLOWERS[0], 80, 12], [FLOWERS[1], 132, 10]] },
 };
@@ -922,14 +1076,12 @@ const TALL = matchMedia('(max-width: 600px) and (orientation: portrait)');
 let shape = '';
 function setWorld() {                                 // lay the map out for the screen it is on
   shape = TALL.matches ? 'tall' : 'wide';
-  const g = GRID[shape], cols = g.xs.length;
+  const g = GRID[shape];
   WW = g.w; WH = g.h;
-  PLACES.forEach((b, i) => { b.x = g.xs[i % cols]; b.y = g.ys[Math.floor(i / cols)]; });
-  const roads = g.ys.map(y => ({ x: 8, y: y + BH + 14, w: WW - 16, h: 12 }));       // a road under each row of buildings
-  const lanes = [];                                                                  // lanes between the columns join the roads
-  for (let i = 0; i + 1 < roads.length; i++)
-    for (let c = 0; c + 1 < cols; c++)
-      lanes.push({ x: Math.round((g.xs[c] + BW + g.xs[c + 1]) / 2 - 5.5), y: roads[i].y + 12, w: 11, h: roads[i + 1].y - roads[i].y - 12 });
+  g.rows.forEach(r => { for (const id in r.at) { const b = place(id); b.x = r.at[id]; b.y = r.y; } });
+  const roads = g.rows.map(({ y }) => ({ x: 8, y: y + BH + 14, w: WW - 16, h: 12 }));       // a road under each row of buildings
+  const lanes = g.lanes.flatMap((xs, i) =>                                            // lanes join each road to the next
+    xs.map(x => ({ x: x - 5, y: roads[i].y + 12, w: 11, h: roads[i + 1].y - roads[i].y - 12 })));
   ROADS.length = 0;
   ROADS.push(...roads, ...lanes, ...PLACES.map(b => ({ x: b.x + DX + 3, y: b.y + BH, w: DW - 6, h: 14 })));
   const bottom = roads[roads.length - 1].y + 12;                                     // decor in a row by the bottom fence
@@ -968,6 +1120,9 @@ const SCENES = {
       put(NOTES[0], mu.x + 44, mu.y + 5 + Math.round(Math.sin(t * 2.4) * 1.5));
       put(SHELF, bi.x + 6, bi.y + 8); put(NOPAL, bi.x + 38, bi.y + 13);          // the nopal stands out front
       put(CAMERA, ci.x + 15, ci.y + 9);
+      const mq = place('maquinitas');                                             // two machines, one showing the snake and one the coyote's cactus
+      put(CABINET, mq.x + 9, mq.y + 8); put(CABINET, mq.x + 35, mq.y + 8);
+      demoScreen('vibora', mq.x + 10, mq.y + 12, 16, 8, t); demoScreen('salta', mq.x + 36, mq.y + 12, 16, 8, t);
     },
   },
   fuente: {
@@ -1112,6 +1267,18 @@ const SCENES = {
       put(SHELF, 71, 36, 3);                                                       // one big bookshelf
     },
   },
+  maquinitas: {
+    top: 25,
+    solids: [36, 110, 184].map(cx => ({ x: cx - 18, y: 48, w: 36, h: 52 })),
+    draw(t) {
+      frame(true); sign('MAQUINITAS');
+      MACHINES.forEach(m => {
+        text(GAMES[m.id].name, m.cx, 36, 1, 1);
+        put(CABINET, m.cx - 18, 48, 2);
+        demoScreen(m.id, m.cx - 16, 56, 32, 16, t);
+      });
+    },
+  },
   cineteca: {
     top: 25,
     solids: [{ x: 50, y: 30, w: 120, h: 42 }].concat([80, 106].flatMap(y => [{ x: 22, y, w: 64, h: 14 }, { x: 134, y, w: 64, h: 14 }])),
@@ -1139,6 +1306,31 @@ const SCENES = {
   },
 };
 
+/* the arcade machines, and what plays on their little screens until someone walks up (x, y, w, h: the glass) */
+const MACHINES = [{ id: 'vibora', cx: 36 }, { id: 'salta', cx: 110 }, { id: 'picado', cx: 184 }];
+function demoScreen(id, x, y, w, h, t) {
+  if (STILL) t = 0;
+  rect(x, y, w, h);
+  if (id === 'vibora') {                              // the snake goes round and round the edge
+    const a = w - 4, b = h - 4, len = 2 * (a + b), at = d => { d = (d + len) % len;
+      return d < a ? [d, 0] : d < a + b ? [a, d - a] : d < 2 * a + b ? [2 * a + b - d, b] : [0, len - d]; };
+    for (let i = 0; i < w * 0.7; i++) { const [dx, dy] = at(Math.floor(t * 9) - i); rect(x + 1 + dx, y + 1 + dy, 2, 2, '#fff'); }
+    rect(x + w / 2 - 1, y + h / 2 - 1, 2, 2, '#fff');
+  } else if (id === 'salta') {                        // a hop over a cactus
+    const big = w > 20, u = (t / 1.8 + 0.5) % 1, cx = x + w - 3 - Math.floor(u * (w - 5));
+    const near = 1 - Math.min(1, Math.abs(cx - x - w * 0.3) / (w * 0.3)), up = Math.round(near * h * 0.35), s = big ? 2 : 1;
+    rect(x, y + h - 2, w, 1, '#fff');
+    rect(cx, y + h - 2 - 2 * s, 1, 2 * s, '#fff');
+    const px = x + Math.round(w * 0.3) - 2 * s, py = y + h - 2 - 3 * s - up;
+    rect(px, py + s, 4 * s, s, '#fff'); rect(px, py + 2 * s, s, s, '#fff'); rect(px + 3 * s, py, s, 3 * s, '#fff');
+  } else {                                            // the ball under a string of cut paper
+    for (let i = 0; i < 4; i++) put(FLAG, x + 2 + i * 8, y + 1, 1, '#fff');
+    const tri = v => Math.abs((v % 2) - 1), bx = x + 2 + Math.floor(tri(t * 0.45) * (w - 6));
+    rect(bx, y + 7 + Math.floor(tri(t * 1.3) * (h - 12)), 2, 2, '#fff');
+    rect(Math.max(x + 1, Math.min(x + w - 9, bx - 3)), y + h - 2, 8, 1, '#fff');
+  }
+}
+
 /* ---------- player ---------- */
 const p = { x: WW / 2 - CW / 2, y: 79, w: CW, h: CH, face: -1, dir: 'side', walk: 0 };
 let scene = 'world', busy = false, target = null;
@@ -1150,6 +1342,11 @@ addEventListener('keydown', e => {
   if (pwOpen) { if (e.key === 'Escape') closePw(); return; }          // typing the password: arrows stay in the box
   if (pkOpen) { pkKeyDown(e); return; }                               // playing the piano
   if (bkOpen) { if (e.key === 'Escape' || e.key === 'ArrowDown') { e.preventDefault(); closeBk(); } return; }   // reading: walking away closes it
+  if (mqOpen) {                                                       // playing at a machine: all four arrows belong to the game
+    if (e.key === 'Escape') return closeMq();
+    const k = KEYMAP[e.key]; if (k) { keys[k] = true; if (!e.repeat) mqPress(k); }
+    return;
+  }
   const k = KEYMAP[e.key]; if (k) { keys[k] = true; target = null; e.preventDefault(); }
 });
 addEventListener('keyup', e => { if (pkOpen) pkKeyUp(e); const k = KEYMAP[e.key]; if (k) keys[k] = false; });
@@ -1172,6 +1369,7 @@ function turn(dir) {                              // side view is wide, up/down 
 }
 function enter(to) {                              // switch scene; the map outside has its own, bigger size
   scene = to; [W, H] = to === 'world' ? [WW, WH] : [IW, IH];
+  cv.classList.toggle('outside', to === 'world');
   flies = [];                                      // butterflies don't follow her through the door
   if (cv.width !== W * C) { cv.width = W * C; cv.height = H * C; fit(); }
 }
@@ -1248,9 +1446,13 @@ const LETTERS = { a: 0, s: 2, d: 4, f: 5, g: 7, h: 9, j: 11, k: 12, w: 1, e: 3, 
 let pkOpen = false, pkArmed = true, audio = null;
 const pressed = new Map();                              // source (pointer id or letter) -> semitone
 
-function tone(n) {                                      // a soft piano-ish note, synthesised
-  if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) { return; } }
+function wakeAudio() {
+  if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) { return false; } }
   if (audio.state === 'suspended') audio.resume();
+  return true;
+}
+function tone(n) {                                      // a soft piano-ish note, synthesised
+  if (!wakeAudio()) return;
   const t0 = audio.currentTime, f = 261.63 * Math.pow(2, n / 12);
   const out = audio.createGain(); out.connect(audio.destination);
   out.gain.setValueAtTime(0.0001, t0);
@@ -1351,6 +1553,202 @@ function closeBk() { bk.hidden = true; bkOpen = false; grab(); }
 document.getElementById('bk-close').addEventListener('click', closeBk);
 bk.addEventListener('pointerdown', e => { if (e.target === bk) closeBk(); });
 
+/* ---------- the maquinitas: walk up to a machine and its game opens; everything is played with the arrows ---------- */
+const mq = document.getElementById('mq'), mqv = document.getElementById('mq-screen'), mqctx = mqv.getContext('2d');
+const GW = 120, GH = 88, TOP = 16;                     // the screen, and where the field starts under the score
+mqv.width = GW * C; mqv.height = GH * C;
+let mqOpen = false, mqArmed = true, game = null, gameId = '', phase = 'ready', score = 0, overAt = 0, mqT = 0;
+
+function blip(f, len = 0.07, to = f) {                 // a short, quiet arcade beep, sliding from f to `to`
+  if (!wakeAudio()) return;
+  const t0 = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
+  o.type = 'square'; o.frequency.setValueAtTime(f, t0); o.frequency.exponentialRampToValueAtTime(to, t0 + len);
+  g.gain.setValueAtTime(0.05, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
+  o.connect(g); g.connect(audio.destination); o.start(t0); o.stop(t0 + len + 0.02);
+}
+const bests = {};                                      // best score of each game, kept in this browser when it allows it
+function best(id) {
+  if (!(id in bests)) { bests[id] = 0; try { bests[id] = +localStorage.getItem('maquinitas-' + id) || 0; } catch (_) {} }
+  return bests[id];
+}
+function point() { score++; blip(660, 0.08, 990); }
+function gameOver() {
+  phase = 'over'; overAt = mqT; blip(330, 0.45, 70);
+  if (score > best(gameId)) { bests[gameId] = score; try { localStorage.setItem('maquinitas-' + gameId, score); } catch (_) {} }
+}
+
+/* each game: start() makes a fresh one, with step(dt), draw() and, if it wants single presses, press(key) */
+const GAMES = {
+  vibora: {                                            // the snake eats tunas and grows; edges wrap round, biting herself ends it
+    name: 'VÍBORA', keys: ['l', 'u', 'd', 'r'],
+    start() {
+      const S = 6, NX = GW / S, NY = (GH - TOP) / S, DIR = { l: [-1, 0], r: [1, 0], u: [0, -1], d: [0, 1] };
+      const body = [[6, 6], [5, 6], [4, 6], [3, 6]], turns = [];
+      let dir = DIR.r, wait = 0, tuna = null;
+      const place = () => {
+        const free = [];
+        for (let x = 0; x < NX; x++) for (let y = 0; y < NY; y++) if (!body.some(b => b[0] === x && b[1] === y)) free.push([x, y]);
+        tuna = free[Math.floor(Math.random() * free.length)] || null;
+      };
+      place();
+      return {
+        press(k) {                                     // remember up to two turns, so quick corners aren't lost
+          const d = DIR[k], from = turns.length ? turns[turns.length - 1] : dir;
+          if (turns.length < 2 && d[0] !== from[0] && d[1] !== from[1]) turns.push(d);
+        },
+        step(dt) {
+          wait += dt;
+          const beat = Math.max(0.08, 0.17 - score * 0.003);
+          if (wait < beat) return;
+          wait -= beat;
+          if (turns.length) dir = turns.shift();
+          const head = [(body[0][0] + dir[0] + NX) % NX, (body[0][1] + dir[1] + NY) % NY];
+          const eats = tuna && head[0] === tuna[0] && head[1] === tuna[1];
+          if (!eats) body.pop();                       // the tail moves on first, so she may follow right behind it
+          if (body.some(b => b[0] === head[0] && b[1] === head[1])) { body.unshift(head); return gameOver(); }
+          body.unshift(head);
+          if (eats) { point(); place(); if (!tuna) gameOver(); }
+        },
+        draw() {
+          body.forEach(([x, y], i) => {
+            rect(x * S, TOP + y * S, 5, 5, '#fff');
+            const n = body[i + 1];                     // joined to the next piece, unless that one is across the edge
+            if (n && Math.abs(n[0] - x) + Math.abs(n[1] - y) === 1) rect(Math.min(x, n[0]) * S + (n[0] === x ? 0 : 5), TOP + Math.min(y, n[1]) * S + (n[0] === x ? 5 : 0), n[0] === x ? 5 : 1, n[0] === x ? 1 : 5, '#fff');
+          });
+          const [hx, hy] = body[0];
+          rect(hx * S + 2 + dir[0], TOP + hy * S + 2 + dir[1], 1, 1);   // her eye
+          if (tuna) put(TUNA, tuna[0] * S, TOP + tuna[1] * S, 1, '#fff');
+        },
+      };
+    },
+  },
+  salta: {                                             // the coyote runs through the snow and jumps the nopales and fences
+    name: 'SALTA', keys: ['u'],
+    start() {
+      const FLOOR = 80, X = 12, things = [], snow = Array.from({ length: 14 }, () => [Math.random() * GW, Math.random() * 60]);
+      let y = 0, vy = 0, want = 0, run = 0, next = 90;   // y: height over the ground; want: a jump asked for just now
+      const speed = () => Math.min(112, 62 + score * 1.6);
+      return {
+        press(k) { if (k === 'u') want = 0.14; },
+        step(dt) {
+          const v = speed(); run += dt; want -= dt;
+          if (y <= 0 && (want > 0 || on('u'))) { vy = 115; want = 0; blip(300, 0.1, 520); }
+          if (y > 0 || vy > 0) { y += vy * dt; vy -= 280 * dt; if (y <= 0) { y = 0; vy = 0; } }
+          snow.forEach(f => { f[1] += 9 * dt; f[0] -= v * 0.25 * dt; if (f[0] < 0) f[0] += GW; if (f[1] > FLOOR - TOP - 2) f[1] = 0; });
+          things.forEach(o => { o.x -= v * dt; });
+          next -= v * dt;
+          if (next <= 0) {
+            const fence = Math.random() < 0.4;
+            things.push({ x: GW + 2, g: fence ? PICKET : CACTUS, n: fence ? 2 : 1, w: fence ? 8 : 11, h: fence ? 9 : 10, done: false });
+            next = v * (1.2 + Math.random() * 1.1);      // always far enough apart to land and jump again
+          }
+          for (const o of things) {
+            if (!o.done && o.x + o.w < X + 3) { o.done = true; point(); }
+            if (o.x + 1 < X + CW - 4 && o.x + o.w - 1 > X + 4 && y < o.h - 2) return gameOver();
+          }
+          while (things.length && things[0].x < -20) things.shift();
+        },
+        draw() {
+          snow.forEach(([x, sy]) => rect(Math.floor(x), TOP + Math.floor(sy), 1, 1, '#fff'));
+          rect(0, FLOOR, GW, 1, '#fff');
+          things.forEach(o => { for (let i = 0; i < o.n; i++) put(o.g, o.x + i * 4, FLOOR - o.h, 1, '#fff'); });
+          put(COYOTE[y > 0 ? 0 : Math.floor(run / 0.1) % 2], X, FLOOR - CH - Math.round(y), 1, '#fff', true);
+        },
+      };
+    },
+  },
+  picado: {                                            // a ball tears down the papel picado; three balls to a game
+    name: 'PICADO', keys: ['l', 'r'],
+    start() {
+      const PY = 84, PW = 22, B = 3, ROWS = [18, 30, 42];
+      let flags = [], x = GW / 2 - PW / 2, balls = 3, wave = 0, serve = 0, b = null;
+      const hang = () => { flags = ROWS.flatMap(y => Array.from({ length: 8 }, (_, i) => ({ x: 6 + i * 14, y }))); };
+      const speed = () => Math.min(100, 58 + wave * 8 + score * 0.3);
+      const ready = () => { serve = 0.7; b = { x: 0, y: PY - B, vx: Math.random() < 0.5 ? -0.5 : 0.5, vy: -0.87 }; };
+      const tear = () => {
+        const i = flags.findIndex(f => b.x < f.x + 10 && b.x + B > f.x && b.y < f.y + 10 && b.y + B > f.y);
+        if (i < 0) return false;
+        flags.splice(i, 1); point(); return true;
+      };
+      hang(); ready();
+      return {
+        step(dt) {
+          x = Math.max(0, Math.min(GW - PW, x + ((on('r') ? 1 : 0) - (on('l') ? 1 : 0)) * 105 * dt));
+          if (serve > 0) { serve -= dt; b.x = x + PW / 2 - B / 2; return; }     // the ball rests on the bar for a moment
+          const n = Math.ceil(speed() * dt), d = speed() * dt / n;              // in small steps, so it never skips through anything
+          for (let i = 0; i < n; i++) {
+            b.x += b.vx * d;
+            if (b.x < 0 || b.x > GW - B) { b.x = Math.max(0, Math.min(GW - B, b.x)); b.vx *= -1; blip(220, 0.04); }
+            if (tear()) { b.vx *= -1; b.x += b.vx * d; }
+            b.y += b.vy * d;
+            if (b.y < TOP) { b.y = TOP; b.vy = Math.abs(b.vy); blip(220, 0.04); }
+            if (tear()) { b.vy *= -1; b.y += b.vy * d; }
+            if (b.vy > 0 && b.y + B >= PY && b.y < PY + 1 && b.x + B > x && b.x < x + PW) {   // where it lands on the bar aims it
+              const a = Math.max(-1, Math.min(1, (b.x + B / 2 - x - PW / 2) / (PW / 2))) * 1.05;
+              b.vx = Math.sin(a); b.vy = -Math.cos(a); b.y = PY - B; blip(262, 0.05);
+            }
+            if (b.y > GH) { if (--balls === 0) return gameOver(); blip(200, 0.25, 90); return ready(); }
+          }
+          if (!flags.length) { wave++; hang(); ready(); blip(520, 0.3, 1040); }    // all torn down: a new set, a little faster
+        },
+        draw() {
+          ROWS.forEach(y => { if (flags.some(f => f.y === y)) rect(0, y - 1, GW, 1, '#fff'); });
+          flags.forEach(f => put(FLAG, f.x, f.y, 2, '#fff'));
+          rect(Math.round(x), PY, PW, 2, '#fff');
+          rect(Math.round(b.x), Math.round(b.y), B, B, '#fff');
+          for (let i = 1; i < balls; i++) rect(24 + i * 5, 6, B, B, '#fff');   // the balls left, beside the score
+        },
+      };
+    },
+  },
+};
+
+function mqPress(k) {
+  if (phase === 'play') { if (game.press) game.press(k); return; }
+  if (phase === 'over' && mqT - overAt < 0.6) return;  // a last frantic press doesn't start the next game
+  if (phase === 'over') { game = GAMES[gameId].start(); score = 0; }
+  phase = 'play'; blip(440, 0.12, 880);
+  if (game.press) game.press(k);
+}
+function mqFrame(dt, t) {
+  mqT = t;
+  if (phase === 'play') game.step(dt);
+  ctx = mqctx;
+  const G = GAMES[gameId], say = (s, y, k) => {        // words on a black band, over the game
+    const w = textW(s, k, k === 1 ? 1 : 2); rect(Math.round(GW / 2 - w / 2) - 4, y - 7, w + 8, 8 * k + 10); text(s, GW / 2, y, k, k === 1 ? 1 : 2, '#fff');
+  };
+  rect(0, 0, GW, GH);
+  if (phase !== 'ready') game.draw();
+  const n = String(score), r = String(Math.max(score, best(gameId)));
+  text(n, 3 + textW(n, 1, 1) / 2, 4, 1, 1, '#fff');
+  const rw = textW(r, 1, 1); text(r, GW - 3 - rw / 2, 4, 1, 1, '#fff');
+  text('RÉCORD', GW - 3 - rw - 5 - textW('RÉCORD', 1, 1) / 2, 4, 1, 1, '#fff');
+  rect(0, 14, GW, 1, '#fff');
+  if (phase === 'ready') say(G.name, 32, 2); else if (phase === 'over') say('FIN', 32, 2);
+  if (phase !== 'play') {                              // the arrows this game uses, blinking: press one to start
+    const w = G.keys.length * 16 - 4, x0 = GW / 2 - w / 2;
+    rect(x0 - 3, 59, w + 6, 18);
+    G.keys.forEach((k, i) => {
+      const lit = STILL || Math.floor(t / 0.5) % 2;
+      rect(x0 + i * 16, 62, 12, 12, '#fff'); if (!lit) rect(x0 + i * 16 + 1, 63, 10, 10);
+      put(ARROW[k === 'r' ? 'l' : k], x0 + i * 16 + 3, 65, 1, lit ? '#000' : '#fff', k === 'r');
+    });
+  }
+  ctx = wctx;
+}
+function openMq(id) {
+  mqOpen = true; mqArmed = false; gameId = id; game = GAMES[id].start(); score = 0; phase = 'ready';
+  for (const k in keys) keys[k] = false;
+  fingers.clear(); syncTouch();
+  mqv.setAttribute('aria-label', GAMES[id].name + ': juega con las flechas');
+  mq.hidden = false; mqT = performance.now() / 1000; mqFrame(0, mqT);
+  const cell = mqv.clientWidth / GW;                   // same rounded look as the map, except on phones (see fit)
+  mqv.style.filter = COARSE && cell < 3 ? '' : `blur(${(cell * 0.3).toFixed(2)}px) contrast(30)`;
+}
+function closeMq() { mq.hidden = true; mqOpen = false; mqArmed = false; grab(); }
+document.getElementById('mq-close').addEventListener('click', closeMq);
+mq.addEventListener('pointerdown', e => { if (e.target === mq) closeMq(); });
+
 function step(dt) {
   let dx = (on('r') ? 1 : 0) - (on('l') ? 1 : 0), dy = (on('d') ? 1 : 0) - (on('u') ? 1 : 0);
   if (!dx && !dy && target) {
@@ -1398,6 +1796,11 @@ function step(dt) {
   if (scene === 'ppp') {                               // walk up against the shelves to read the titles; step back to re-arm
     if (hitY && dy < -0.2 && bkArmed && cx > 71 && cx < 149 && p.y < 96) return openBk();   // every time she walks into it
     if (!on('u')) bkArmed = true;                     // re-armed as soon as the up arrow is let go
+  }
+  if (scene === 'maquinitas') {                        // walk up against a machine to play it; let go of the up arrow to re-arm
+    const m = MACHINES.find(m => Math.abs(cx - m.cx) < 18);
+    if (m && hitY && dy < -0.2 && mqArmed && p.y < 103) return openMq(m.id);
+    if (!on('u')) mqArmed = true;
   }
   if (scene === 'musica' && !unlocked) {               // step onto the spiral's centre to be asked; step off to re-arm
     const d = Math.hypot(p.x + p.w / 2 - SPIRAL.x, p.y + CH / 2 - SPIRAL.y);
@@ -1535,7 +1938,12 @@ function keyAt(e) {
   }
   return best;
 }
-function syncTouch() { for (const k of ['l', 'r', 'u', 'd']) touch[k] = [...fingers.values()].includes(k); }
+function syncTouch() {
+  for (const k of ['l', 'r', 'u', 'd']) {
+    const was = touch[k]; touch[k] = [...fingers.values()].includes(k);
+    if (mqOpen && touch[k] && !was) mqPress(k);       // the drawn keys play the machines too
+  }
+}
 function finger(e) {
   if (e.pointerType === 'mouse') return;            // computers stay keyboard-only
   e.preventDefault(); fingers.set(e.pointerId, keyAt(e)); syncTouch();
@@ -1608,6 +2016,7 @@ function layout() {
     const head = document.querySelector('header'), main = document.querySelector('main'), kw = document.getElementById('keys-wrap');
     const w = Math.floor(Math.min(560, innerWidth * 0.94));
     document.documentElement.style.setProperty('--mapw', w + 'px');
+    document.documentElement.style.setProperty('--worldw', w + 'px');
     viewRoom = Math.max(160, innerHeight - head.offsetHeight - px(css(main).paddingTop) - px(css(main).paddingBottom)
                              - px(css(kw).marginTop) - kv.offsetWidth * KH / KW - 4);
     return;
@@ -1622,6 +2031,7 @@ function layout() {
   const perW = SH / SW + IH / IW + (COARSE ? 0 : KH / KW * 46 / 220);       // strip + map + key picture, per px of map width
   const w = Math.max(160, Math.min(1000, innerWidth * 0.94, (innerHeight - fixed - keysFixed) / perW));
   document.documentElement.style.setProperty('--mapw', Math.floor(w) + 'px');
+  document.documentElement.style.setProperty('--worldw', Math.floor(Math.min(innerWidth * 0.94, w * IH / IW * WW / WH)) + 'px');   // as tall as a room
 }
 addEventListener('resize', layout); addEventListener('load', layout); layout();
 
@@ -1660,7 +2070,7 @@ const start = location.hash.slice(1);                          // e.g. #mercado 
 if (SCENES[start] && start !== 'world') { enter(start); p.dir = 'up'; p.w = NW; p.x = W / 2 - NW / 2; p.y = H - 6 - CH - 6; }
 
 /* take keyboard focus straight away, so the arrows work without clicking the map first */
-function grab() { if (pwOpen || pkOpen || bkOpen) return; if (!document.hasFocus() || document.activeElement !== cv) { try { window.focus(); cv.focus({ preventScroll: true }); } catch (_) {} } }
+function grab() { if (pwOpen || pkOpen || bkOpen || mqOpen) return; if (!document.hasFocus() || document.activeElement !== cv) { try { window.focus(); cv.focus({ preventScroll: true }); } catch (_) {} } }
 grab();
 ['load', 'pageshow', 'focus'].forEach(ev => addEventListener(ev, grab));
 document.addEventListener('visibilitychange', grab);
@@ -1670,7 +2080,8 @@ document.addEventListener('pointerdown', grab);
 let last = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (!busy && !pwOpen && !pkOpen && !bkOpen) step(dt);
+  if (mqOpen) mqFrame(dt, now / 1000);
+  else if (!busy && !pwOpen && !pkOpen && !bkOpen) step(dt);
   spiralT += dt * (now / 1000 < spinUntil ? 12 : 1);
   draw(now / 1000);
   drawFlies(now / 1000, dt);
