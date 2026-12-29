@@ -42,7 +42,7 @@
   .pw-inner { position: relative; }
   .pw-box.no { animation: no .32s steps(2) 1; }
   @keyframes no { 0%, 50% { transform: translateX(-8px); } 25%, 75% { transform: translateX(8px); } 100% { transform: none; } }
-  /* the book that opens at the "Passengers, Pets and Parasites" shelf */
+  /* the book that opens at a library shelf */
   .bk-book { display: flex; padding: 0; gap: 0; flex-direction: row; align-items: stretch;
              width: min(640px, 90vw); max-height: 80vh; transform-origin: 50% 50%; animation: bk-open .28s steps(4) 1; }
   @keyframes bk-open { from { transform: scaleX(.08); } to { transform: none; } }
@@ -58,8 +58,10 @@
   #bk-list a:hover, #bk-list a:focus-visible { background: #000; color: #fff; outline: none; }
   #bk-list .by { display: block; margin-top: 4px; font-size: 11px; }
   @media (max-width: 560px) {
-    .bk-book { flex-direction: column; }
-    .bk-left { border-right: 0; border-bottom: 4px solid #000; }
+    .bk-book { flex-direction: column; max-height: calc(var(--mapw) * 170 / 220 - 28px); }   /* stays inside the room, clear of the arrow pad */
+    #bk-title { width: 150px; }
+    .bk-left { border-right: 0; border-bottom: 4px solid #000; flex: none; padding: 14px 20px; }
+    .bk-right { flex: 0 1 auto; min-height: 0; justify-content: flex-start; }   /* as tall as its list, scrolling from the top when it is long */
   }
   #world, #strip {
     width: var(--mapw); height: auto;
@@ -111,10 +113,10 @@
         <button id="pk-close" type="button" aria-label="Cerrar">&times;</button>
       </div>
     </div>
-    <div id="bk" hidden role="dialog" aria-modal="true" aria-label="Passengers, Pets and Parasites">
+    <div id="bk" hidden role="dialog" aria-modal="true">
       <div class="pw-inner">
         <div class="pw-box bk-book">
-          <div class="bk-page bk-left"><canvas id="bk-title" role="img" aria-label="Passengers, Pets and Parasites"></canvas></div>
+          <div class="bk-page bk-left"><canvas id="bk-title" role="img"></canvas></div>
           <div class="bk-page bk-right"><ol id="bk-list"></ol></div>
         </div>
         <button id="bk-close" type="button" aria-label="Cerrar">&times;</button>
@@ -444,10 +446,22 @@ const BED = parse(`
 #.##.##.##.##.##.#
 #................#
 ##################`);
-/* the library: one book in the middle and three halls going up; the middle one is Passengers, Pets and Parasites */
-const WALL_Y = 44;                                   // the library's back wall, with three doors in it
-const DOORS = [{ x: 28, w: 26 }, { x: 95, w: 30 }, { x: 166, w: 26 }], MID = DOORS[1];   // side doors closed; the middle one open
-const DOOR_TOP = 26;
+/* the library: one book in the middle and three doors in the back wall; an open door leads to a room with its own shelf (see SHELVES) */
+const WALL_Y = 56;                                   // the library's back wall, with three doors in it
+const DOORS = [{ x: 22, w: 26 }, { x: 95, w: 30, to: 'ppp' }, { x: 172, w: 26, to: 'hierro' }];   // a door without `to` is closed
+const DOOR_TOP = 38;
+function wallPieces() {                              // the back wall as [x, width] pieces, broken at the open doors
+  const out = []; let x = 0;
+  for (const d of DOORS) if (d.to) { out.push([x, d.x - x]); x = d.x + d.w; }
+  return out.concat([[x, IW - x]]);
+}
+function shelfRoom(id) {                             // the room behind an open door: one big bookshelf with the titles
+  return {
+    top: 6,
+    solids: [{ x: 71, y: 36, w: 78, h: 57 }],
+    draw() { frame(true); sign(SHELVES[id].name.toUpperCase()); put(SHELF, 71, 36, 3); },
+  };
+}
 const READING = parse(`
 .########..########.
 #........##........#
@@ -627,6 +641,15 @@ P: `
 #####.
 ##....
 ##....`,
+H: `
+##..##
+##..##
+##..##
+######
+######
+##..##
+##..##
+##..##`,
 G: `
 .#####
 ######
@@ -1391,37 +1414,32 @@ const SCENES = {
   },
   biblioteca: {
     top: 6,
-    solids: [{ x: 90, y: 100, w: 40, h: 32 },                                      // the book
-             { x: 0, y: 0, w: MID.x, h: WALL_Y + 2 }, { x: MID.x + MID.w, y: 0, w: IW - MID.x - MID.w, h: WALL_Y + 2 }],
+    solids: [{ x: 90, y: 100, w: 40, h: 32 }].concat(wallPieces().map(([x, w]) => ({ x, y: 0, w, h: WALL_Y + 2 }))),   // the book, and the wall between open doors
     draw() {
       frame(true);
       rect(0, 0, W, WALL_Y, '#fff');                                               // the back wall is the top of the room
-      rect(3, WALL_Y, MID.x - 3, 2); rect(MID.x + MID.w, WALL_Y, W - 3 - MID.x - MID.w, 2);   // open at the middle door
-      DOORS.forEach((d, i) => {                                                    // a frame around each door
-        rect(d.x - 2, DOOR_TOP, 2, WALL_Y - DOOR_TOP + 2); rect(d.x + d.w, DOOR_TOP, 2, WALL_Y - DOOR_TOP + 2);
+      wallPieces().forEach(([x, w]) => { const l = Math.max(x, 3); rect(l, WALL_Y, Math.min(x + w, W - 3) - l, 2); });
+      DOORS.forEach(d => {
+        rect(d.x - 2, DOOR_TOP, 2, WALL_Y - DOOR_TOP + 2); rect(d.x + d.w, DOOR_TOP, 2, WALL_Y - DOOR_TOP + 2);   // a frame around each door
         rect(d.x - 2, DOOR_TOP, d.w + 4, 2);
-        if (i !== 1) { rect(d.x, DOOR_TOP + 2, d.w, WALL_Y - DOOR_TOP - 2, '#000'); rect(d.x + 2, DOOR_TOP + 4, d.w - 4, WALL_Y - DOOR_TOP - 4, '#fff');
-                       rect(d.x + d.w - 6, DOOR_TOP + 10, 2, 2); }                 // closed: a panel and a knob
+        if (!d.to) {                                                               // closed: a panel and a knob
+          rect(d.x, DOOR_TOP + 2, d.w, WALL_Y - DOOR_TOP - 2); rect(d.x + 2, DOOR_TOP + 4, d.w - 4, WALL_Y - DOOR_TOP - 4, '#fff');
+          rect(d.x + d.w - 6, DOOR_TOP + 10, 2, 2);
+          return;
+        }
+        const cx = d.x + d.w / 2, lx = d.x + d.w + 2, name = SHELVES[d.to].lines;
+        rect(d.x, DOOR_TOP + 2, d.w, WALL_Y - DOOR_TOP);                            // open onto a dark passage
+        put(ARROW.u, cx - 3, DOOR_TOP + 8, 1, '#fff');
+        rect(lx, DOOR_TOP - 2, 7, WALL_Y - DOOR_TOP + 4); rect(lx + 1, DOOR_TOP - 1, 5, WALL_Y - DOOR_TOP + 2, '#fff'); rect(lx + 2, DOOR_TOP + 9, 2, 2);   // its leaf, swung open
+        rect(d.x - 2, WALL_Y + 3, d.w + 4, 8);                                      // a welcome mat in front of it
+        for (let x = d.x; x < d.x + d.w; x += 3) rect(x, WALL_Y + 5, 1, 4, '#fff');
+        name.forEach((ln, i) => text(ln, cx, 3 + i * 11, 1, 1));                    // its name, over it
       });
-      rect(MID.x, DOOR_TOP + 2, MID.w, WALL_Y - DOOR_TOP);                          // the middle door stands open onto a dark passage
-      put(ARROW.u, MID.x + MID.w / 2 - 3, DOOR_TOP + 8, 1, '#fff');
-      const lx = MID.x + MID.w + 2;                                                 // its door leaf, swung open against the wall
-      rect(lx, DOOR_TOP - 2, 7, WALL_Y - DOOR_TOP + 4); rect(lx + 1, DOOR_TOP - 1, 5, WALL_Y - DOOR_TOP + 2, '#fff'); rect(lx + 2, DOOR_TOP + 9, 2, 2);
-      rect(MID.x - 2, WALL_Y + 3, MID.w + 4, 8);                                    // a welcome mat in front of it
-      for (let x = MID.x; x < MID.x + MID.w; x += 3) rect(x, WALL_Y + 5, 1, 4, '#fff');
-      SHELF_NAME.slice(0, 1).concat([SHELF_NAME.slice(1).join(' ')])              // the middle door's name, over it
-        .forEach((ln, i) => text(ln, MID.x + MID.w / 2, 4 + i * 11, 1, 1));
       put(READING, 90, 100, 2);                                                    // one book, in the middle of the room
     },
   },
-  ppp: {                                                                           // through the middle hall: the bookshelf with the titles
-    top: 6,
-    solids: [{ x: 71, y: 36, w: 78, h: 57 }],
-    draw() {
-      frame(true); sign('PASSENGERS, PETS AND PARASITES');
-      put(SHELF, 71, 36, 3);                                                       // one big bookshelf
-    },
-  },
+  ppp: shelfRoom('ppp'),
+  hierro: shelfRoom('hierro'),
   maquinitas: {
     top: 25,
     solids: [36, 110, 184].map(cx => ({ x: cx - 18, y: 48, w: 36, h: 52 })),
@@ -1671,39 +1689,45 @@ document.getElementById('pk-close').addEventListener('click', closePk);
 pk.addEventListener('pointerdown', e => { if (e.target === pk) closePk(); });
 addEventListener('blur', () => { if (pressed.size) { pressed.clear(); if (pkOpen) drawPk(); } });
 
-/* ---------- the "Passengers, Pets and Parasites" shelf: walk up to it and its book opens ---------- */
-const SHELF_NAME = ['PASSENGERS,', 'PETS AND', 'PARASITES'];
-const ESSAYS = [                                       // add more essays here, in the order they should be listed
-  { title: 'A Few Notes on the Culture', by: 'Iain M. Banks',
-    url: 'http://www.haddonstuff.f9.co.uk/assets/pdf/A%20Few%20Notes%20on%20the%20Culture.pdf' },
-  { title: 'Illuminations', by: 'Walter Benjamin',
-    url: 'https://voidnetwork.gr/wp-content/uploads/2016/08/Illuminations-Essays-and-Reflections-Walter-Benjamin-edit-by-Hannah-Arendt-Harry-Zohn.pdf' },
-  { title: 'Archaeologies of the Future: The Desire Called Utopia and Other Science Fictions', by: 'Fredric Jameson',
-    url: 'https://files.libcom.org/files/fredric-jameson-archaeologies-of-the-future-the-desire-called-utopia-and-other-science-fictions.pdf' },
-  { title: 'A Theory of Play and Fantasy', by: 'Gregory Bateson',
-    url: 'https://www.insidemarketing.it/wp-content/uploads/2019/04/framing-Bateson_Gregory_A_Theory_of_Play_and_Fantasy.pdf' },
-];
+/* ---------- the library shelves: walk up to one and its book opens ---------- */
+const SHELVES = {                                      // add more essays to a shelf here, in the order they should be listed
+  ppp: { name: 'Passengers, Pets and Parasites', lines: ['PASSENGERS,', 'PETS AND', 'PARASITES'], essays: [
+    { title: 'A Few Notes on the Culture', by: 'Iain M. Banks',
+      url: 'http://www.haddonstuff.f9.co.uk/assets/pdf/A%20Few%20Notes%20on%20the%20Culture.pdf' },
+    { title: 'Illuminations', by: 'Walter Benjamin',
+      url: 'https://voidnetwork.gr/wp-content/uploads/2016/08/Illuminations-Essays-and-Reflections-Walter-Benjamin-edit-by-Hannah-Arendt-Harry-Zohn.pdf' },
+    { title: 'Archaeologies of the Future: The Desire Called Utopia and Other Science Fictions', by: 'Fredric Jameson',
+      url: 'https://files.libcom.org/files/fredric-jameson-archaeologies-of-the-future-the-desire-called-utopia-and-other-science-fictions.pdf' },
+    { title: 'A Theory of Play and Fantasy', by: 'Gregory Bateson',
+      url: 'https://www.insidemarketing.it/wp-content/uploads/2019/04/framing-Bateson_Gregory_A_Theory_of_Play_and_Fantasy.pdf' },
+  ] },
+  hierro: { name: 'More than iron and glass', lines: ['MORE THAN', 'IRON AND', 'GLASS'], essays: [   // why humans do things
+    { title: 'On Proof and Progress in Mathematics', by: 'William P. Thurston',
+      url: 'https://arxiv.org/pdf/math/9404236' },
+  ] },
+};
 const bk = document.getElementById('bk'), bkTitle = document.getElementById('bk-title'), bkList = document.getElementById('bk-list');
 let bkOpen = false, bkArmed = true;
-ESSAYS.forEach((e, i) => {
+function fillBk(essays) { bkList.replaceChildren(); essays.forEach((e, i) => {
   const li = document.createElement('li'), n = document.createElement('span'), a = document.createElement('a'), by = document.createElement('span');
   n.className = 'n'; n.textContent = String(i + 1).padStart(2, '0');
   a.href = e.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = e.title;
   by.className = 'by'; by.textContent = e.by;
   const d = document.createElement('div'); d.append(a, by); li.append(n, d); bkList.append(li);
-});
+}); }
 const BTW = 90, BTH = 3 * 8 + 2 * 4 + 6;               // the shelf's name in the title lettering
 bkTitle.width = BTW * C; bkTitle.height = BTH * C;
-function drawBkTitle() {
+function drawBkTitle(lines) {
   ctx = bkTitle.getContext('2d'); rect(0, 0, BTW, BTH, '#fff');
-  SHELF_NAME.forEach((ln, i) => text(ln, BTW / 2, 3 + i * 12)); ctx = wctx;
+  lines.forEach((ln, i) => text(ln, BTW / 2, 3 + i * 12)); ctx = wctx;
   bkTitle.style.filter = `blur(${(bkTitle.clientWidth / BTW * 0.3).toFixed(2)}px) contrast(30)`;
 }
-function openBk() {
+function openBk(shelf) {
   bkOpen = true; bkArmed = false;
   for (const k in keys) keys[k] = false;
   fingers.clear(); syncTouch();
-  bk.hidden = false; drawBkTitle();
+  bk.setAttribute('aria-label', shelf.name); bkTitle.setAttribute('aria-label', shelf.name);
+  fillBk(shelf.essays); bk.hidden = false; drawBkTitle(shelf.lines);
   setTimeout(() => { const a = bkList.querySelector('a'); if (a) a.focus({ preventScroll: true }); }, 30);
 }
 function closeBk() { bk.hidden = true; bkOpen = false; grab(); }
@@ -1928,7 +1952,8 @@ function step(dt) {
         return go(b.id, IW / 2, IH - 6 - CH - 6, 'up');
   } else if (scene !== 'world' && dy > 0.2) {                // walk down and out
     if (cx > EXIT.x + 2 && cx < EXIT.x + EXIT.w - 2 && p.y + CH >= H - 6 - 1.5) {
-      if (scene === 'ppp') return go('biblioteca', MID.x + MID.w / 2, WALL_Y + 4, 'down');   // back out through the middle door
+      const door = DOORS.find(d => d.to === scene);
+      if (door) return go('biblioteca', door.x + door.w / 2, WALL_Y + 4, 'down');   // back out through the same library door
       const g = gate(scene);                                                    // out of a garden, back through its gate
       if (g) return g.side === 'u' ? go('viveros', g.x + g.w / 2, GWALL + 4, 'down')
                                    : go('viveros', g.side === 'l' ? HEDGE + 8 : IW - HEDGE - 8, g.y + g.h / 2 - CH / 2, 'down');
@@ -1948,10 +1973,12 @@ function step(dt) {
         g.side === 'r' && dx > 0.2 && p.x + p.w > IW - HEDGE - 1.5 && cy > g.y + 2 && cy < g.y + g.h - 2)
       return go(g.id, IW / 2, IH - 6 - CH - 6, 'up');
   }
-  if (scene === 'biblioteca' && dy < -0.2 && p.y < WALL_Y && cx > MID.x + 2 && cx < MID.x + MID.w - 2)   // through the middle door
-    return go('ppp', IW / 2, IH - 6 - CH - 6, 'up');
-  if (scene === 'ppp') {                               // walk up against the shelves to read the titles; step back to re-arm
-    if (hitY && dy < -0.2 && bkArmed && cx > 71 && cx < 149 && p.y < 96) return openBk();   // every time she walks into it
+  if (scene === 'biblioteca' && dy < -0.2 && p.y < WALL_Y) {                      // through an open door
+    const door = DOORS.find(d => d.to && cx > d.x + 2 && cx < d.x + d.w - 2);
+    if (door) return go(door.to, IW / 2, IH - 6 - CH - 6, 'up');
+  }
+  if (SHELVES[scene]) {                               // walk up against the shelves to read the titles; step back to re-arm
+    if (hitY && dy < -0.2 && bkArmed && cx > 71 && cx < 149 && p.y < 96) return openBk(SHELVES[scene]);   // every time she walks into it
     if (!on('u')) bkArmed = true;                     // re-armed as soon as the up arrow is let go
   }
   if (scene === 'maquinitas') {                        // walk up against a machine to play it; let go of the up arrow to re-arm
