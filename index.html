@@ -13,10 +13,10 @@
 </script>
 <style>
   /* the whole page fits the window and never scrolls: --mapw is set from the window size by layout() below */
-  /* two inks: everything on the page is drawn in --ink on --paper, and the dark mode swaps them */
+  /* two inks: everything is drawn in --ink on --paper. The dark mode swaps them inside the game only (#stage: the map, the
+     rooms and what opens over them); the page around it, with the title, the strip and the arrow keys, always stays light */
   :root { --ink: #000; --paper: #fff; color-scheme: light; }
-  :root.dark { --ink: #fff; --paper: #000; color-scheme: dark; }
-  :root.dark h1 img { filter: invert(1); }
+  :root.dark #stage { --ink: #fff; --paper: #000; color: #fff; color-scheme: dark; }
   :root { --mapw: min(1000px, 94vw, calc(56vh * 220 / 170)); }
   * { box-sizing: border-box; margin: 0; }
   html, body { height: 100%; overflow: hidden; background: var(--paper); color: var(--ink); }
@@ -165,7 +165,7 @@ function parse(s) {
   return { pts, w: Math.max(...rows.map(r => r.length)), h: rows.length };
 }
 /* the art is written in black on white; in the dark mode every colour is swapped as it is drawn, except inside asIs(),
-   for things that keep their real colours at night: snow, volcanoes, nopales, piano keys, lit screens */
+   for what is outside the game (strip, arrow keys, switch) and things that keep their real colours at night: snow, volcanoes, nopales, piano keys, lit screens */
 let dark = document.documentElement.classList.contains('dark'), real = false;
 const hue = col => dark && !real ? (col === '#fff' ? '#000' : '#fff') : col;
 function asIs(paint) { const was = real; real = true; paint(); real = was; }
@@ -2059,7 +2059,7 @@ function halo(g, x, y, flip) {
   put(g, x, y, 1, '#000', flip);
 }
 const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
-function drawStrip(t) {
+function drawStrip(t) { asIs(() => {
   ctx = sctx;
   rect(0, 0, SW, SH, '#fff');
   FLOWER_X.forEach((x, i) => {
@@ -2076,7 +2076,7 @@ function drawStrip(t) {
     if (on && Math.floor(h / 0.2) % 2) { rect(mid - 1, GROUND - 19, 2, 1); rect(mid - 4, GROUND - 16, 2, 1); }
   }
   ctx = wctx;
-}
+}); }
 
 /* ---------- instructions as a picture: the four arrow keys, each pressed in turn while she moves ---------- */
 const KW = 46, KH = 29;
@@ -2114,7 +2114,7 @@ function key(name, down) {
 }
 const PRESS = ['l', 'd', 'r', 'u'];                 // demo: each key dips in turn until a real one is used
 let used = false;
-function drawKeys(t) {
+function drawKeys(t) { asIs(() => {
   ctx = kctx;
   rect(0, 0, KW, KH, '#fff');
   const real = ['l', 'r', 'u', 'd'].filter(on);
@@ -2123,7 +2123,7 @@ function drawKeys(t) {
   const demo = !used && !STILL && v > 0.15 && v < 1.15 ? PRESS[i] : null;
   for (const name in KEYPOS) key(name, real.includes(name) || name === demo);
   ctx = wctx;
-}
+}); }
 
 /* touch screens only: holding a drawn key walks her, exactly like the keyboard arrow */
 const fingers = new Map();                          // pointerId -> key name
@@ -2305,7 +2305,7 @@ modeCv.width = modeCv.height = 15 * C;
 function setMode(on) {
   dark = on; document.documentElement.classList.toggle('dark', on);
   backdrop = town = null;                             // the town is painted again in the new colours
-  ctx = modeCv.getContext('2d'); rect(0, 0, 15, 15, '#fff'); put(on ? SUN : MOON, 0, 0); ctx = wctx;
+  ctx = modeCv.getContext('2d'); asIs(() => { rect(0, 0, 15, 15, '#fff'); put(on ? SUN : MOON, 0, 0); }); ctx = wctx;
   modeBtn.setAttribute('aria-label', on ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
   modeBtn.title = on ? 'Modo claro' : 'Modo oscuro';
   if (pwOpen) drawPwLabel();
